@@ -49,10 +49,10 @@ choose from the slicers installed on your Mac.
 **Finder** file icons tint the entire Router logo in the destination slicer's colour.
 The outline uses the same colour. Files with the same destination use the same colour for `.3mf` and `.gcode`.
 macOS also uses this custom icon in Finder's icon view. Model thumbnails remain available to
-Quick Look clients. Select a file and press **Space** for **Quick Look**: orbit and zoom a single-plate
-project in 3D, or see all plates together in a multi-plate project. You do not need to launch a slicer.
+Quick Look clients. Select a file and press **Space** for **Quick Look**: it shows a static image of the
+first plate, the same image as the thumbnail. You do not need to launch a slicer.
 
-| One plate, painted colours | Multiple plates, one overview |
+| One plate, painted colours | Multiple plates, one overview (up to 1.5.x; 1.6 shows the first plate) |
 |---|---|
 | <img src="docs/images/preview-snapmaker-u1-painted-faces.png" width="440" alt="Generated preview of a Snapmaker U1 build plate with a cube painted in four filament colours"> | <img src="docs/images/preview-bambu-h2d-four-plates.png" width="440" alt="Generated Quick Look overview of all four build plates in a Bambu Lab H2D project"> |
 
@@ -60,12 +60,16 @@ project in 3D, or see all plates together in a multi-plate project. You do not n
 
 - **3MF geometry and colours:** previews use the model, filament colours and painted faces saved in the project.
 - **G-code previews:** embedded thumbnails are shown when available; otherwise, the app renders the
-  extrusion path in each tool's filament colour. Quick Look opens the toolpath in 3D.
+  extrusion path in each tool's filament colour.
 - **Local rendering:** SceneKit and Metal generate the previews on your Mac. No AI model, API key or account is required.
 
-Thumbnail requests use a current indexed image when available, or render the current first-plate geometry
-on demand. If rendering fails or the compressed project exceeds 250 MB, it falls back to the slicer's
-saved first-plate image, which can be out of date. [Background indexing](#background-previews-optional) is optional.
+Finder previews and thumbnails wait until 120 seconds after the later of file creation or
+the last save. Opening a file in a slicer is available immediately.
+
+Thumbnails and the Space preview share one image per file revision. It is rendered only when Finder asks
+for a saved file, then cached by path, size and modification date. If rendering fails or the compressed
+project exceeds 250 MB, it falls back to the slicer's saved first-plate image, which can be out of date.
+See [Previews on demand](#previews-on-demand).
 
 ## The problem
 
@@ -116,33 +120,19 @@ offers:
 It reads the recovery folders the slicers keep in `$TMPDIR` while a project is open, so it needs no
 extra permissions. `3dSlicerRouter --inspect file.3mf` shows the same information.
 
-## Background previews (optional)
+## Previews on demand
 
-> **Ad-hoc build limitation:** background startup is experimental. On the local test Mac, macOS
-> intermittently rejected the helper with a launch constraint violation even when registration was
-> enabled and the signature verified. Routing and on-demand previews do not depend on this helper.
-> If it cannot start, use `--render` or the foreground `--index` command. Do not disable system security.
+There is no background indexer, no disk scan and no catalog. Nothing runs while you are not looking at a file.
 
-
-Big projects take seconds to render. Turn on the indexer and they are ready before you open Finder:
-
-```sh
-3dSlicerRouter --background on
-```
-
-- It finds every `.3mf` and `.gcode` on the Mac through Spotlight (no disk crawling) and keeps a catalog.
-- It wakes every 30 minutes at background priority and **only works on AC power, outside Low Power
-  Mode, while the Mac is cool and you have been away for 3 minutes**. It stops as soon as you are back.
-- Rendering runs in a separate executable, with a 20-minute run limit and conditions checked every
-  5 seconds even during a complex preview, so it cannot occupy the Finder handler.
-- Previews go to `~/Library/Application Support/3dSlicerRouter/previews`. Saves invalidate the generated
-  image, including same-size saves within one second. The next eligible pass renders current first-plate
-  geometry even if the embedded image is old, then notifies Finder. Failed or missing previews are retried.
-- macOS shows *Background item added*. You can switch it off in **System Settings › General › Login
-  Items** or with `3dSlicerRouter --background off`. The first time it reads files in Desktop,
-  Documents, Downloads or an external drive, macOS may ask you to allow it.
-
-`3dSlicerRouter --index-status` shows what it is doing; the log is `~/Library/Logs/3dSlicerRouter/indexer.log`.
+- Finder asks the Quick Look extensions for a thumbnail or preview when a file is shown after a save.
+  The extension renders the current first-plate geometry once for that revision and stores it in
+  `~/Library/Application Support/3dSlicerRouter/previews`.
+- The cache key is path + size + modification date, so a save invalidates the image. The cache keeps
+  at most 300 images and 120 MB; the oldest go first.
+- One render at a time per extension process. Between requests macOS suspends the extension: it uses no
+  CPU and keeps only a few megabytes that the system reclaims when it needs memory. The extension never
+  exits by itself, because an exit timer fires when the next request wakes the process and fails that request.
+- The Space preview shows the same image as the thumbnail (first plate, static).
 
 ## How it decides
 
@@ -232,10 +222,6 @@ open samples/no-printer-declared.3mf          # choose an installed slicer
 | `--mappings` | List brand defaults and your mappings |
 | `--list-slicers` | List installed slicers and their paths |
 | `--render file.3mf\|file.gcode out.png [px]` | First plate of a 3MF, or G-code toolpath, as PNG |
-| `--background on\|off\|status` | Background preview indexer |
-| `--index [--limit N]` | Index and render now, ignoring the idle rule |
-| `--index-status` | Indexer state, catalog totals, log path |
-| `--catalog [text]` | Every 3MF and G-code found, with printer and preview state |
 | `--forget file.3mf\|file.gcode…` | Erase the router's memory for these files |
 | `--set-default` | Make the router the default app for `.3mf` and `.gcode` |
 
@@ -264,8 +250,8 @@ Camera and lighting are fixed by code. No AI model is involved. In repeated loca
 synthetic input produced identical PNG hashes; identical pixels across different macOS/GPU versions
 are not guaranteed.
 
-The app keeps routing choices, a catalog and preview images in the user's Application Support
-folder. The optional indexer only reads files visible to Spotlight and permitted by macOS.
+The app keeps routing choices and preview images in the user's Application Support folder.
+It reads only the files that you open or that Finder asks it to preview.
 There is no network client or credential configuration in the application.
 
 ## FAQ
@@ -279,25 +265,24 @@ Hold **⌥ (Option)** when opening to choose another slicer.
 
 **Do all file icons change immediately after installation?** No. The entire Router logo and its outline
 use the destination slicer's colour, the same for `.3mf` and `.gcode`. Icons update when a file is
-opened or indexed, and when Finder requests
-a thumbnail. Files never opened or indexed can keep their previous icon. Finder's icon view also
+opened, and when Finder requests
+a thumbnail. Files never opened or previewed can keep their previous icon. Finder's icon view also
 shows the custom logo; press **Space** to inspect the model in Quick Look. If the file is not writable or its filesystem does not support extended
 attributes, opening still works; Finder uses the extension icon or thumbnail fallback.
 
-**Does the preview update after I edit the project?** A save invalidates the generated preview. Finder's
-next request renders current first-plate geometry if no indexed image is ready; the optional indexer
-prepares it during its next idle pass. Only the error/large-project fallback can retain an old slicer
+**Does the preview update after I edit the project?** A save invalidates the generated preview. After
+120 seconds without a save, the next Finder request renders the current first-plate geometry.
+Only the error/large-project fallback can retain an old slicer
 screenshot. Closing without saving changes nothing.
 
 **Does it need special permissions?** Opening a file and generating its preview do not require
-Accessibility, Screen Recording or Full Disk Access. The optional background indexer may need your
-approval for background activity and access to protected folders.
+Accessibility, Screen Recording or Full Disk Access. Nothing is registered as a background or login item.
 
 **Does it phone home?** No. Routing and previews run entirely on your Mac. No network service,
 AI model, API key or account is required.
 
-**Does it run in the background?** Only if you turn on the indexer, and then only while the Mac is idle
-and plugged in.
+**Does it run in the background?** No. Previews are rendered only when Finder asks for a saved file,
+and macOS suspends the extensions between requests.
 
 ## Roadmap
 

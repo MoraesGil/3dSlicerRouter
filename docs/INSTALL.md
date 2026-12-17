@@ -31,7 +31,7 @@ cd 3dSlicerRouter
 ./scripts/build.sh --test --install
 ```
 
-The script builds a universal Release app, signs the helper and extensions before the host app, verifies the signatures and extension entitlements, then installs in `/Applications/3dSlicerRouter.app`.
+The script builds a universal Release app, signs the extensions before the host app, verifies the signatures and extension entitlements, then installs in `/Applications/3dSlicerRouter.app`.
 
 If Xcode's build service is unavailable, use the same sources and SDK through the native CLI backend:
 
@@ -51,19 +51,18 @@ alias 3dSlicerRouter=/Applications/3dSlicerRouter.app/Contents/MacOS/3dSlicerRou
 
 1. Open **3dSlicerRouter** from Applications. Choose **Use for .3mf and .gcode**. This keeps the router as the default; individual files can still open in different slicers.
 2. Finder thumbnails and Quick Look use the two bundled extensions. If macOS has disabled them, review **System Settings → General → Login Items & Extensions → Quick Look**. The wording can vary by macOS version.
-3. Background pre-rendering is optional. Enable it explicitly with `3dSlicerRouter --background on`. If approval is pending, the app opens the native Login Items settings pane so you can approve it yourself.
 
-Opening a selected file and rendering its preview do not require Accessibility or Screen Recording. The optional indexer can trigger macOS requests for protected folders or removable volumes. Registration approval and successful worker execution are separate states; use `--index-status` and the local log to diagnose failures.
+Opening a selected file and rendering its preview do not require Accessibility or Screen Recording. Since 1.6 there is no background item: previews are rendered only when Finder asks for a saved file, 120 seconds after its last save.
 
 ## Finder file icons
 
 File icons tint the entire Router logo and its outline in the destination slicer's colour. Files with the same destination use the same colour for `.3mf` and `.gcode`. Destinations include Bambu Studio, OrcaSlicer, Snapmaker Orca, PrusaSlicer, Cura, Creality Print and Elegoo. Unknown slicers use the neutral Router logo.
 
-Finder's icon view also uses this custom logo. Model thumbnails remain available to Quick Look clients. Press **Space** to inspect the model or toolpath in Quick Look.
+Finder's icon view also uses this custom logo. Model thumbnails remain available to Quick Look clients. Press **Space** to see the first-plate image in Quick Look.
 
 For G-code, a saved manual choice wins, followed by an explicit printer mapping and the declared generator. A plain brand default does not override a recognized generator. Hold Option while opening to choose again.
 
-Icons refresh when opening a file, indexing it, or requesting a small thumbnail. To refresh existing files without opening a slicer, open the Router, choose **Refresh file icons…**, and select the files. This changes Finder icon metadata, not the file contents. Read-only files or filesystems without supported metadata may retain a fallback icon.
+Icons refresh when opening a file or requesting a small thumbnail. To refresh existing files without opening a slicer, open the Router, choose **Refresh file icons…**, and select the files. This changes Finder icon metadata, not the file contents. Read-only files or filesystems without supported metadata may retain a fallback icon.
 
 ## Signing and downloads
 
@@ -85,18 +84,11 @@ The slicer list is built from valid installations. Removed apps, broken symlinks
 To check file association, use Finder: select a `.3mf` → **Get Info** → **Open with**. It should name **3dSlicerRouter**. You can set it from the CLI with `3dSlicerRouter --set-default`.
 
 
-### Ad-hoc helper limitation
-
-Automatic indexer startup remains experimental in ad-hoc builds. macOS may reject a launch with
-`EX_CONFIG` (78) or `Launch Constraint Violation` even when registration appears enabled. This was
-observed locally; disabling system security is not a supported fix. On-demand previews remain
-available. Use `--render` or foreground `--index` when needed.
-
 ## Update
 
 1. Download the latest DMG from [Releases](https://github.com/MoraesGil/3dSlicerRouter/releases/latest).
-2. Close 3dSlicerRouter. If you enabled its optional background item, turn it off in **System Settings → General → Login Items** before replacing the app.
-3. Drag the new app to **Applications** and choose **Replace**. Eject the image and open the installed app. Review any new macOS approvals and re-enable the optional background item if needed.
+2. Close 3dSlicerRouter. When updating from 1.5.x with its optional background item enabled, run `3dSlicerRouter --background off` (or turn it off in **System Settings → General → Login Items**) before replacing the app. Version 1.6 removed that item.
+3. Drag the new app to **Applications** and choose **Replace**. Eject the image and open the installed app. Review any new macOS approvals.
 
 Printer mappings and per-file choices remain in the user's application data. There is no automatic updater.
 
@@ -107,19 +99,19 @@ git pull --ff-only
 ./scripts/build.sh --test --install
 ```
 
-The build script preserves the optional indexer's enabled state and registers the updated extensions. Recheck any approvals requested by macOS after an update.
+The build script unregisters the background indexer of a 1.5.x installation and registers the updated extensions. Recheck any approvals requested by macOS after an update.
 
 ## Uninstall
 
-Turn off the optional background item in System Settings if enabled, then move **3dSlicerRouter** from **Applications** to the Trash. Use Finder's **Get Info → Open with → Change All…** to assign `.3mf` and `.gcode` to another installed slicer. This leaves the local catalog, cache, logs and routing choices in Application Support.
+If a 1.5.x background item is still listed in System Settings, turn it off, then move **3dSlicerRouter** from **Applications** to the Trash. Use Finder's **Get Info → Open with → Change All…** to assign `.3mf` and `.gcode` to another installed slicer. This leaves the preview cache and routing choices in Application Support.
 
-For a source installation, this script also removes the app's catalog, preview cache and logs:
+For a source installation, this script also removes the app's preview cache, settings and logs:
 
 ```sh
 ./scripts/uninstall.sh
 ```
 
-This removes the app, stops its optional agent, deletes its local catalog, preview cache and logs, and assigns `.3mf` to Bambu Studio when `duti` is available. To choose a different installed replacement:
+This removes the app, stops a leftover 1.5.x background agent, deletes its preview cache, settings and logs, and assigns `.3mf` to Bambu Studio when `duti` is available. To choose a different installed replacement:
 
 ```sh
 ./scripts/uninstall.sh com.orcaslicer.OrcaSlicer
@@ -138,9 +130,8 @@ Per-file routing attributes are harmless metadata and are not removed by default
 | Symptom | Check |
 |---|---|
 | Double-click bypasses the router | Finder may have a per-file **Always Open With** override. Review it in Get Info. |
-| Thumbnail is old | Save the project, confirm the Quick Look extensions are enabled, and request the preview again. An embedded-image fallback may be old. |
+| Thumbnail is old or missing | Previews wait 120 seconds after the last save. Confirm the Quick Look extensions are enabled, and request the preview again. An embedded-image fallback may be old. |
 | The wrong app opens | Hold Option when opening to choose again, or use `--forget file.3mf`. |
-| Background status is enabled but nothing renders | Check idle/power conditions, the background job's execution state and `~/Library/Logs/3dSlicerRouter/indexer.log`. Enabled registration alone does not prove a completed run. |
 | A large project has only its saved preview | Compressed projects above 250 MB use the embedded first-plate fallback. |
 
 Please report issues with the macOS version, app version and sanitized `--inspect` output. Do not attach credentials, customer models or private file paths.

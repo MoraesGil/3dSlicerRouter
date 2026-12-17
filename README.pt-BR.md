@@ -49,10 +49,10 @@ ele pergunta qual slicer instalado usar.
 Os ícones de arquivo no **Finder** usam a logo inteira do Router na cor do slicer de destino.
 A borda usa a mesma cor. Arquivos `.3mf` e `.gcode` com o mesmo destino usam a mesma cor.
 O macOS também usa esse ícone personalizado na visualização por ícones do Finder. As thumbnails
-do modelo continuam disponíveis para clientes do Quick Look. Selecione um arquivo e pressione **Espaço** para abrir o **Quick Look**: gire e amplie um projeto
-de uma mesa em 3D ou veja todas as mesas juntas em um projeto com várias mesas. Não é preciso abrir o slicer.
+do modelo continuam disponíveis para clientes do Quick Look. Selecione um arquivo e pressione **Espaço** para abrir o **Quick Look**: ele mostra uma imagem estática
+da primeira mesa, a mesma da thumbnail. Não é preciso abrir o slicer.
 
-| Uma mesa, cores pintadas | Várias mesas, uma visão geral |
+| Uma mesa, cores pintadas | Várias mesas, uma visão geral (até a 1.5.x; a 1.6 mostra a primeira mesa) |
 |---|---|
 | <img src="docs/images/preview-snapmaker-u1-painted-faces.png" width="440" alt="Preview gerado de uma mesa Snapmaker U1 com um cubo pintado em quatro cores de filamento"> | <img src="docs/images/preview-bambu-h2d-four-plates.png" width="440" alt="Visão geral gerada para o Quick Look com as quatro mesas de um projeto Bambu Lab H2D"> |
 
@@ -60,12 +60,16 @@ de uma mesa em 3D ou veja todas as mesas juntas em um projeto com várias mesas.
 
 - **Geometria e cores do 3MF:** os previews usam o modelo, as cores dos filamentos e as faces pintadas salvas no projeto.
 - **Previews de G-code:** mostram a thumbnail embutida, quando disponível. Sem ela, o app renderiza o
-  caminho de extrusão na cor do filamento de cada ferramenta. O Quick Look abre esse caminho em 3D.
+  caminho de extrusão na cor do filamento de cada ferramenta.
 - **Render local:** SceneKit e Metal geram os previews no Mac. Não é preciso modelo de IA, API key ou conta.
 
-As solicitações de thumbnail usam a imagem indexada da revisão atual quando ela existe. Sem ela, renderizam a geometria
-atual da primeira mesa sob demanda. Se o render falhar ou o projeto comprimido exceder 250 MB, usa a
-imagem salva pelo slicer, que pode estar desatualizada. A [indexação em background](#previews-em-background-opcional) é opcional.
+O Finder espera 120 segundos a partir da criação ou do último salvamento, o que for mais recente,
+antes de gerar prévias e miniaturas. Você pode abrir o arquivo no fatiador imediatamente.
+
+A thumbnail e a prévia do Espaço usam uma única imagem por revisão do arquivo. Ela só é renderizada quando
+o Finder pede um arquivo salvo e fica em cache por caminho, tamanho e data de modificação. Se o render
+falhar ou o projeto comprimido exceder 250 MB, usa a imagem salva pelo slicer, que pode estar
+desatualizada. Veja [Previews sob demanda](#previews-sob-demanda).
 
 ## O problema
 
@@ -116,32 +120,19 @@ oferece:
 Ele lê as pastas de recuperação que os fatiadores mantêm em `$TMPDIR` enquanto o projeto está
 aberto, então não precisa de permissão extra. `3dSlicerRouter --inspect arq.3mf` mostra o mesmo.
 
-## Previews em background (opcional)
+## Previews sob demanda
 
-> **Limitação dos builds ad-hoc:** a inicialização em background é experimental. No Mac de teste,
-> o macOS rejeitou algumas inicializações do helper por uma restrição de lançamento, mesmo com
-> registro habilitado e assinatura válida. Roteamento e previews sob demanda não dependem dele.
-> Se o helper não iniciar, use `--render` ou `--index` em foreground. Não desative a segurança do sistema.
+Não há indexador em background, varredura de disco nem catálogo. Nada roda enquanto você não está olhando um arquivo.
 
-
-Projetos grandes levam segundos para renderizar. Ligue o indexador e eles ficam prontos antes de você
-abrir o Finder:
-
-```sh
-3dSlicerRouter --background on
-```
-
-- Acha todos os `.3mf` e `.gcode` do Mac pelo Spotlight (sem varrer o disco) e mantém um catálogo.
-- Acorda a cada 30 minutos com prioridade de background e **só trabalha na tomada, fora do modo de pouca
-  energia, com o Mac frio e você ausente há 3 minutos**. Para assim que você volta.
-- Os previews ficam em `~/Library/Application Support/3dSlicerRouter/previews`. Salvar invalida a imagem
-  gerada, inclusive com o mesmo tamanho dentro do mesmo segundo. A próxima passada elegível renderiza a
-  geometria atual da primeira chapa mesmo com imagem embutida antiga e avisa o Finder. Falhas e caches ausentes são repetidos.
-- O macOS mostra *Item de segundo plano adicionado*. Dá para desligar em **Ajustes do Sistema › Geral ›
-  Itens de Início** ou com `3dSlicerRouter --background off`. Na primeira vez que ele ler arquivos da
-  Mesa, Documentos, Downloads ou de um disco externo, o macOS pode pedir sua autorização.
-
-`3dSlicerRouter --index-status` mostra o que ele está fazendo; o log fica em `~/Library/Logs/3dSlicerRouter/indexer.log`.
+- O Finder pede às extensões do Quick Look uma thumbnail ou prévia quando mostra um arquivo salvo.
+  A extensão renderiza uma vez a geometria atual da primeira mesa para aquela revisão e guarda a imagem em
+  `~/Library/Application Support/3dSlicerRouter/previews`.
+- A chave do cache é caminho + tamanho + data de modificação, então salvar invalida a imagem. O cache guarda
+  no máximo 300 imagens e 120 MB; as mais antigas saem primeiro.
+- Um render por vez em cada processo de extensão. Entre os pedidos, o macOS suspende a extensão: ela não usa
+  CPU e mantém só alguns megabytes, que o sistema recupera quando precisa de memória. A extensão não se
+  encerra sozinha, porque um temporizador de saída disparava quando o pedido seguinte acordava o processo e derrubava esse pedido.
+- A prévia do Espaço mostra a mesma imagem da thumbnail (primeira mesa, estática).
 
 ## Como decide
 
@@ -231,10 +222,6 @@ open samples/no-printer-declared.3mf          # escolher um fatiador instalado
 | `--mappings` | Lista os padrões por marca e os seus mapeamentos |
 | `--list-slicers` | Lista somente os fatiadores instalados e seus caminhos |
 | `--render arq.3mf\|arq.gcode out.png [px]` | Preview isométrico em PNG |
-| `--background on\|off\|status` | Indexador de previews em background |
-| `--index [--limit N]` | Indexa e renderiza agora, ignorando a regra de ociosidade |
-| `--index-status` | Estado do indexador, totais do catálogo e caminho do log |
-| `--catalog [texto]` | Todos os 3MF e G-code achados, com impressora e estado do preview |
 | `--forget arq.3mf\|arq.gcode…` | Apaga a memória do router nesses arquivos |
 | `--set-default` | Torna o router o app padrão de `.3mf` e `.gcode` |
 
@@ -261,8 +248,8 @@ Câmera e iluminação são definidas pelo código. Nenhum modelo de IA particip
 o mesmo sample produziu PNGs com hashes iguais. Não há garantia de pixels idênticos entre versões
 de macOS ou GPUs diferentes.
 
-O app mantém escolhas, catálogo e previews na pasta Application Support do usuário. O indexador
-opcional só lê arquivos visíveis ao Spotlight e permitidos pelo macOS. O aplicativo não tem cliente
+O app mantém escolhas e previews na pasta Application Support do usuário. Ele só lê os arquivos
+que você abre ou cuja prévia o Finder pede. O aplicativo não tem cliente
 de rede nem configuração de credenciais.
 
 ## Perguntas frequentes
@@ -275,26 +262,25 @@ Uma escolha manual salva por arquivo ou um mapeamento explícito da impressora t
 Segure **⌥ (Option)** ao abrir para escolher outro slicer.
 
 **Todos os ícones mudam logo após instalar?** Não. A logo inteira do Router e sua borda usam a cor
-do slicer de destino, igual para `.3mf` e `.gcode`. Os ícones são atualizados ao abrir ou indexar
+do slicer de destino, igual para `.3mf` e `.gcode`. Os ícones são atualizados ao abrir
 o arquivo e quando o Finder solicita
-uma thumbnail. Arquivos nunca abertos ou indexados podem manter o ícone anterior. A visualização por
+uma thumbnail. Arquivos nunca abertos nem pré-visualizados podem manter o ícone anterior. A visualização por
 ícones do Finder também mostra a logo personalizada; pressione **Espaço** para conferir o modelo no Quick Look. Se o arquivo não permitir escrita ou o sistema de arquivos
 não aceitar atributos estendidos, a abertura continua funcionando; o Finder usa o ícone da extensão
 ou a thumbnail de fallback.
 
-**O preview atualiza depois que edito o projeto?** Salvar invalida o preview gerado. Na próxima solicitação,
-o Finder renderiza a geometria atual da primeira chapa se não houver imagem indexada pronta; o indexador
-opcional a prepara na próxima passada ociosa. Apenas o fallback de erro/projeto grande pode manter um
+**O preview atualiza depois que edito o projeto?** Salvar invalida o preview gerado. Após 120 segundos
+sem salvar, a próxima solicitação do Finder renderiza a geometria atual da primeira mesa. Apenas o fallback de erro/projeto grande pode manter um
 screenshot antigo do fatiador. Fechar sem salvar não muda nada.
 
 **Precisa de permissão especial?** Abrir um arquivo e gerar seu preview não exige Acessibilidade,
-Gravação de Tela ou Acesso Total ao Disco. O indexador opcional pode exigir sua aprovação para
-atividade em background e acesso a pastas protegidas.
+Gravação de Tela ou Acesso Total ao Disco. Nada é registrado como item em background ou de início de sessão.
 
 **Manda dados para algum lugar?** Não. Roteamento e previews são executados no seu Mac.
 Não exigem serviço de rede, modelo de IA, API key nem conta.
 
-**Ele roda em background?** Só se você ligar o indexador, e mesmo assim só com o Mac ocioso e na tomada.
+**Ele roda em background?** Não. Os previews só são renderizados quando o Finder pede um arquivo salvo,
+e o macOS suspende as extensões entre os pedidos.
 
 ## Roadmap
 
