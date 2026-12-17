@@ -38,7 +38,8 @@ for name in Thumbnail Preview; do
   EXTENSION="$APP/Contents/PlugIns/SlicerRouter${name}.appex"
   codesign --force --sign - --entitlements "Sources/$name/$name.entitlements" --generate-entitlement-der "$EXTENSION"
   for arch in arm64 x86_64; do
-    codesign -d --arch "$arch" --entitlements :- "$EXTENSION" > "$CHECK" 2>/dev/null
+    codesign -d --arch "$arch" --entitlements :- "$EXTENSION" > "$CHECK" || { echo "DEBUG codesign failed $arch"; lipo -archs "$EXTENSION/Contents/MacOS/"*; }
+    cat "$CHECK"; echo
     [[ "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.app-sandbox' "$CHECK")" == true ]]
     [[ "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.files.user-selected.read-only' "$CHECK")" == true ]]
   done
