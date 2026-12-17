@@ -128,7 +128,9 @@ Não há processo em background, varredura de disco nem catálogo. Nada roda enq
   A extensão renderiza uma vez a geometria atual da primeira mesa para aquela revisão e guarda a imagem em
   `~/Library/Application Support/3dSlicerRouter/previews`.
 - O render pesado espera enquanto o Mac está ocupado (CPU ou GPU em 30% ou mais, menos de 25% de memória
-  disponível, modo de pouca energia ou Mac quente). Enquanto isso, o Finder mostra a miniatura embutida do fatiador, se o arquivo tiver uma.
+  disponível, modo de pouca energia ou Mac quente). Nesse caso o Finder mostra a miniatura embutida do fatiador, se o
+  arquivo tiver uma, e pode mantê-la até o arquivo mudar. Um arquivo sem miniatura embutida fica com o ícone padrão
+  até um pedido posterior. Nada tenta de novo em segundo plano.
 - A chave do cache é caminho + tamanho + data de modificação, então salvar invalida a imagem. O cache guarda
   no máximo 300 imagens e 120 MB; as mais antigas saem primeiro.
 - Um render pesado por vez, compartilhado pelas duas extensões do Quick Look. Entre os pedidos, o macOS suspende a extensão: ela não usa

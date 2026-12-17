@@ -128,7 +128,9 @@ There is no background process, no disk scan and no catalog. Nothing runs while 
   The extension renders the current first-plate geometry once for that revision and stores it in
   `~/Library/Application Support/3dSlicerRouter/previews`.
 - The heavy render waits while the Mac is busy (CPU or GPU at 30% or more, less than 25% memory available,
-  Low Power Mode or a hot Mac). Meanwhile Finder shows the slicer's embedded thumbnail, if the file has one.
+  Low Power Mode or a hot Mac). In that case Finder shows the slicer's embedded thumbnail, if the file has one,
+  and may keep it until the file changes. A file without an embedded thumbnail keeps the default icon until a
+  later request. Nothing retries in the background.
 - The cache key is path + size + modification date, so a save invalidates the image. The cache keeps
   at most 300 images and 120 MB; the oldest go first.
 - One heavy render at a time, shared by both Quick Look extensions. Between requests macOS suspends the extension: it uses no
