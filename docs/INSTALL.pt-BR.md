@@ -31,7 +31,7 @@ cd 3dSlicerRouter
 ./scripts/build.sh --test --install
 ```
 
-O script gera um app universal em Release. Ele assina o helper e as extensões antes do app principal, verifica as assinaturas e os entitlements das extensões e instala em `/Applications/3dSlicerRouter.app`.
+O script gera um app universal em Release. Ele assina as extensões antes do app principal, verifica as assinaturas e os entitlements das extensões e instala em `/Applications/3dSlicerRouter.app`.
 
 Se o serviço de build do Xcode estiver indisponível, use as mesmas fontes e o mesmo SDK pelo backend CLI nativo:
 
@@ -51,19 +51,18 @@ alias 3dSlicerRouter=/Applications/3dSlicerRouter.app/Contents/MacOS/3dSlicerRou
 
 1. Abra **3dSlicerRouter** em Aplicativos. Escolha **Usar para .3mf e .gcode**. O Router permanece como padrão; cada arquivo pode abrir em um fatiador diferente.
 2. As thumbnails e o Quick Look usam as duas extensões do app. Se o macOS as desativou, confira **Ajustes do Sistema → Geral → Itens de Início de Sessão e Extensões → Quick Look**. Os nomes podem variar entre versões do macOS.
-3. A preparação de previews em background é opcional. Ative-a com `3dSlicerRouter --background on`. Se houver aprovação pendente, o app abre o painel nativo de Itens de Início para você autorizar.
 
-Abrir um arquivo selecionado e renderizar seu preview não exige Acessibilidade nem Gravação de Tela. O indexador opcional pode provocar pedidos do macOS para pastas protegidas ou volumes removíveis. Registro autorizado e execução correta do worker são estados diferentes. Use `--index-status` e o log local para investigar falhas.
+Abrir um arquivo selecionado e renderizar seu preview não exige Acessibilidade nem Gravação de Tela. Desde a 1.6 não há item em background: o preview só é gerado quando o Finder pede um arquivo salvo, 120 segundos após o último salvamento. Enquanto o Mac está ocupado, o render pesado espera e o Finder mostra a miniatura embutida do fatiador, se o arquivo tiver uma.
 
 ## Ícones dos arquivos no Finder
 
 Os ícones de arquivo usam a logo inteira do Router e a borda na cor do slicer de destino. Arquivos `.3mf` e `.gcode` com o mesmo destino usam a mesma cor. Os destinos incluem Bambu Studio, OrcaSlicer, Snapmaker Orca, PrusaSlicer, Cura, Creality Print e Elegoo. Slicers desconhecidos usam a logo neutra do Router.
 
-A visualização por ícones do Finder também usa essa logo personalizada. As thumbnails do modelo continuam disponíveis para clientes do Quick Look. Pressione **Espaço** para conferir a peça ou o toolpath no Quick Look.
+A visualização por ícones do Finder também usa essa logo personalizada. As thumbnails do modelo continuam disponíveis para clientes do Quick Look. Pressione **Espaço** para ver a imagem da primeira mesa no Quick Look.
 
 No G-code, a escolha manual salva tem prioridade. Depois vêm o mapeamento explícito da impressora e o gerador declarado. O padrão de uma marca não substitui um gerador reconhecido. Segure Option ao abrir para escolher novamente.
 
-Os ícones são atualizados ao abrir ou indexar o arquivo, ou ao solicitar uma thumbnail pequena. Para atualizar arquivos existentes sem abrir um slicer, abra o Router, escolha **Atualizar ícones de arquivos…** e selecione os arquivos. Isso altera metadados de ícone do Finder, sem mudar o conteúdo do arquivo. Arquivos somente leitura ou em sistemas sem suporte a esses metadados podem manter um ícone de fallback.
+Os ícones são atualizados ao abrir o arquivo ou ao solicitar uma thumbnail pequena. Para atualizar arquivos existentes sem abrir um slicer, abra o Router, escolha **Atualizar ícones de arquivos…** e selecione os arquivos. Isso altera metadados de ícone do Finder, sem mudar o conteúdo do arquivo. Arquivos somente leitura ou em sistemas sem suporte a esses metadados podem manter um ícone de fallback.
 
 ## Assinatura e downloads
 
@@ -85,18 +84,11 @@ A lista usa instalações válidas. Apps removidos, links quebrados e registros 
 Confira a associação no Finder: selecione um `.3mf` → **Obter Informações** → **Abrir com**. O app deve ser **3dSlicerRouter**. Também é possível configurar pelo CLI com `3dSlicerRouter --set-default`.
 
 
-### Limitação do helper ad-hoc
-
-A execução automática do indexador ainda é experimental em builds ad-hoc. O macOS pode rejeitar o
-lançamento com `EX_CONFIG` (78) ou `Launch Constraint Violation` mesmo quando o registro aparece
-habilitado. A validação local observou esse caso; não há correção baseada em desativar a segurança.
-Os previews sob demanda continuam disponíveis. Use `--render` ou `--index` em foreground se necessário.
-
 ## Atualizar
 
 1. Baixe o DMG mais recente em [Releases](https://github.com/MoraesGil/3dSlicerRouter/releases/latest).
-2. Feche o 3dSlicerRouter. Se você ativou o item opcional em background, desligue-o em **Ajustes do Sistema → Geral → Itens de Início de Sessão** antes de substituir o app.
-3. Arraste o app novo para **Aplicativos** e escolha **Substituir**. Ejete a imagem e abra o app instalado. Confira novas autorizações do macOS e reative o item em background, se necessário.
+2. Feche o 3dSlicerRouter. Ao atualizar a partir da 1.5.x com o item opcional em background ativo, rode `3dSlicerRouter --background off` (ou desligue-o em **Ajustes do Sistema → Geral → Itens de Início de Sessão**) antes de substituir o app. A versão 1.6 removeu esse item.
+3. Arraste o app novo para **Aplicativos** e escolha **Substituir**. Ejete a imagem e abra o app instalado. Confira novas autorizações do macOS.
 
 Os mapeamentos e as escolhas por arquivo permanecem nos dados do usuário. Não há atualizador automático.
 
@@ -107,19 +99,19 @@ git pull --ff-only
 ./scripts/build.sh --test --install
 ```
 
-O script de build preserva o estado habilitado do indexador opcional e registra as extensões atualizadas. Confira qualquer autorização que o macOS pedir após a atualização.
+O script de build desregistra o item em background de uma instalação 1.5.x e registra as extensões atualizadas. Confira qualquer autorização que o macOS pedir após a atualização.
 
 ## Desinstalar
 
-Desative o item opcional em background nos Ajustes do Sistema, se estiver ativo. Mova **3dSlicerRouter** de **Aplicativos** para a Lixeira. No Finder, use **Obter Informações → Abrir com → Alterar Tudo…** para associar `.3mf` e `.gcode` a outro fatiador instalado. Isso mantém catálogo, cache, logs e escolhas de roteamento nos dados do usuário.
+Se um item em background da 1.5.x ainda aparecer nos Ajustes do Sistema, desative-o. Mova **3dSlicerRouter** de **Aplicativos** para a Lixeira. No Finder, use **Obter Informações → Abrir com → Alterar Tudo…** para associar `.3mf` e `.gcode` a outro fatiador instalado. Isso mantém o cache de previews e as escolhas de roteamento nos dados do usuário.
 
-Para uma instalação a partir do código, este script também remove catálogo, cache de previews e logs do app:
+Para uma instalação a partir do código, este script também remove o cache de previews, as configurações e os logs do app:
 
 ```sh
 ./scripts/uninstall.sh
 ```
 
-O script remove o app, encerra seu agente opcional, apaga catálogo, cache e logs locais e associa `.3mf` ao Bambu Studio quando `duti` estiver disponível. Para escolher outro substituto instalado:
+O script remove o app, encerra um agente em background que tenha sobrado da 1.5.x, apaga cache, configurações e logs locais e associa `.3mf` ao Bambu Studio quando `duti` estiver disponível. Para escolher outro substituto instalado:
 
 ```sh
 ./scripts/uninstall.sh com.orcaslicer.OrcaSlicer
@@ -138,9 +130,8 @@ Os atributos de roteamento dos arquivos são metadados e permanecem por padrão.
 | Sintoma | Conferência |
 |---|---|
 | Dois cliques ignoram o Router | Pode haver uma escolha **Sempre abrir com** específica do arquivo no Finder. Confira em Obter Informações. |
-| Thumbnail antiga | Salve o projeto, confira as extensões Quick Look e solicite o preview novamente. A imagem embutida de fallback pode estar antiga. |
+| Thumbnail antiga ou ausente | O preview espera 120 segundos após o último salvamento. Confira as extensões Quick Look e solicite o preview novamente. A imagem embutida de fallback pode estar antiga. |
 | Abre no fatiador errado | Segure Option ao abrir e escolha novamente, ou use `--forget arq.3mf`. |
-| Background habilitado, mas sem renders | Confira ociosidade, energia, execução do job e `~/Library/Logs/3dSlicerRouter/indexer.log`. Registro habilitado não comprova uma execução concluída. |
 | Projeto grande mostra somente o preview salvo | Projetos comprimidos acima de 250 MB usam o fallback da primeira chapa embutida. |
 
 Ao abrir uma issue, informe versão do macOS, versão do app e a saída sanitizada de `--inspect`. Não anexe credenciais, modelos de clientes nem caminhos privados.

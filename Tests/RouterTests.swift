@@ -3,43 +3,6 @@ import simd
 import XCTest
 
 final class RouterTests: XCTestCase {
-    func testBackgroundAgentMigratesToOneFreshRegistrationIdentity() throws {
-        let app = Bundle(for: Self.self).bundleURL.deletingLastPathComponent().appendingPathComponent("3dSlicerRouter.app")
-        let folder = app.appendingPathComponent("Contents/Library/LaunchAgents")
-        let current = "com.moraesdev.3dslicerrouter.previews.v2.plist"
-        let ownPlists = try FileManager.default.contentsOfDirectory(atPath: folder.path)
-            .filter { $0.hasPrefix("com.moraesdev.3dslicerrouter.") && $0.hasSuffix(".plist") }.sorted()
-        XCTAssertEqual(ownPlists, [current], "Ship only the new registration identity; old per-item requirements can retain a previous ad-hoc CDHash")
-        let plist = folder.appendingPathComponent(current)
-        guard FileManager.default.fileExists(atPath: plist.path) else { return }
-        let values = try PropertyListSerialization.propertyList(from: Data(contentsOf: plist), format: nil) as! [String: Any]
-        XCTAssertEqual(values["Label"] as? String, "com.moraesdev.3dslicerrouter.previews.v2")
-        XCTAssertEqual(values["BundleProgram"] as? String, "Contents/Helpers/3dSlicerIndexer")
-        XCTAssertEqual(values["ProgramArguments"] as? [String], ["3dSlicerIndexer"])
-        XCTAssertEqual(values["StartInterval"] as? Int, 1800)
-    }
-
-    func testBackgroundAgentDoesNotLaunchTheFinderHandler() throws {
-        let app = Bundle(for: Self.self).bundleURL.deletingLastPathComponent()
-            .appendingPathComponent("3dSlicerRouter.app")
-        let plist = app.appendingPathComponent("Contents/Library/LaunchAgents/\(Indexer.agentPlist)")
-        let values = try PropertyListSerialization.propertyList(from: Data(contentsOf: plist), format: nil) as! [String: Any]
-        let program = try XCTUnwrap(values["BundleProgram"] as? String)
-        let worker = app.appendingPathComponent(program)
-        XCTAssertTrue(FileManager.default.isExecutableFile(atPath: worker.path))
-        let process = Process()
-        process.executableURL = worker
-        process.arguments = ["--version"]
-        let output = Pipe()
-        process.standardOutput = output
-        try process.run()
-        let data = output.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        XCTAssertEqual(process.terminationStatus, 0)
-        XCTAssertEqual(String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines),
-                       "3dSlicerIndexer", "The agent must launch the headless helper directly")
-    }
-
     func info(_ model: String?) -> ThreeMFInfo {
         var i = ThreeMFInfo()
         i.printerModel = model
@@ -488,87 +451,6 @@ final class RouterTests: XCTestCase {
         }
     }
 
-    func testCatalogRetriesFailedAndMissingPreviews() throws {
-        try withArchive(files: sceneFiles(build: #"<item objectid="1"/>"#, settings: "<config/>")) { url in
-            let directory = url.deletingLastPathComponent()
-            let store = Store(directory: directory.appendingPathComponent("database"))
-            let values = try url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
-            let size = try XCTUnwrap(values.fileSize), modified = try XCTUnwrap(values.contentModificationDate)
-            var entry = Indexer.Entry(path: url.path, kind: "3mf", size: size, modified: modified)
-            entry.error = "render failed"
-            store.upsertCatalog(entry)
-            XCTAssertFalse(store.isCatalogued(url.path, size: size, modified: modified))
-            entry.error = nil
-            entry.preview = PreviewCache.store(Data([1]), for: url, directory: directory.appendingPathComponent("previews"))?.path
-            store.upsertCatalog(entry)
-            XCTAssertTrue(store.isCatalogued(url.path, size: size, modified: modified))
-            try FileManager.default.removeItem(atPath: XCTUnwrap(entry.preview))
-            XCTAssertFalse(store.isCatalogued(url.path, size: size, modified: modified))
-        }
-    }
-
-    func testCatalogDistinguishesSubsecondRevisions() throws {
-        try withArchive(files: ["data": Data([1])]) { url in
-            let store = Store(directory: url.deletingLastPathComponent().appendingPathComponent("database"))
-            let first = Date(timeIntervalSince1970: 1_700_000_000.1)
-            let second = Date(timeIntervalSince1970: 1_700_000_000.2)
-            let entry = Indexer.Entry(path: url.path, kind: "3mf", size: 1, modified: first)
-            store.upsertCatalog(entry)
-            XCTAssertFalse(store.isCatalogued(url.path, size: 1, modified: second))
-        }
-    }
-
-    func testIndexerRendersCurrentGeometryEvenWithEmbeddedImage() throws {
-        var files = sceneFiles(build: #"<item objectid="1"/>"#, settings: "<config/>")
-        files["Metadata/plate_1.png"] = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")!
-        try withArchive(files: files) { url in
-            let values = try url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
-            let result = Indexer.index(url, size: try XCTUnwrap(values.fileSize), modified: try XCTUnwrap(values.contentModificationDate),
-                                       cacheDirectory: url.deletingLastPathComponent().appendingPathComponent("previews"),
-                                       admit: { _, render in try render({}) })
-            XCTAssertNil(result.error)
-            XCTAssertTrue(result.embedded)
-            XCTAssertTrue(result.rendered, "The idle pass must regenerate current geometry even if the slicer image is old")
-            let png = try Data(contentsOf: URL(fileURLWithPath: XCTUnwrap(result.preview)))
-            XCTAssertEqual(PreviewRenderer.decode(png)?.width, 1024)
-        }
-    }
-
-    func testIndexerDefersWithoutCachingPartialGeometry() throws {
-        let files = sceneFiles(build: #"<item objectid="1"/>"#, settings: "<config/>")
-        try withArchive(files: files) { url in
-            let values = try url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
-            let cache = url.deletingLastPathComponent().appendingPathComponent("previews")
-            let entry = Indexer.index(url, size: try XCTUnwrap(values.fileSize), modified: try XCTUnwrap(values.contentModificationDate),
-                                      cacheDirectory: cache, admit: { _, _ in throw PreviewGate.Busy() })
-            XCTAssertTrue(entry.deferred)
-            XCTAssertNil(entry.error)
-            XCTAssertNil(PreviewCache.cachedURL(for: url, directory: cache))
-        }
-    }
-
-    func testIndexerRejectsSaveWhileReadingSourceMetadata() throws {
-        let original = sceneFiles(build: #"<item objectid="1"/>"#, settings: "<config/>")
-        var changed = original
-        changed["Metadata/project_settings.config"] = Data(##"{"printer_model":"Snapmaker U1","filament_colour":["#EE6B24"]}"##.utf8)
-        try withArchive(files: original) { url in
-            try withArchive(files: changed) { replacement in
-                let values = try url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
-                let cache = url.deletingLastPathComponent().appendingPathComponent("previews")
-                let entry = Indexer.index(url, size: try XCTUnwrap(values.fileSize),
-                                          modified: try XCTUnwrap(values.contentModificationDate), cacheDirectory: cache, readInfo: { source in
-                    let oldInfo = try ThreeMF.info(url: source)
-                    try Data(contentsOf: replacement).write(to: source, options: .atomic)
-                    try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1_800_000_000)], ofItemAtPath: source.path)
-                    return oldInfo
-                })
-                XCTAssertEqual(entry.error, "changedDuringRender")
-                XCTAssertFalse(entry.rendered)
-                XCTAssertNil(PreviewCache.cachedURL(for: url, directory: cache))
-            }
-        }
-    }
-
     func testCacheRejectsAResultFromBeforeAConcurrentSave() throws {
         try withArchive(files: ["data": Data([1])]) { url in
             let old = try XCTUnwrap(PreviewCache.name(for: url))
@@ -576,6 +458,87 @@ final class RouterTests: XCTestCase {
             let cache = url.deletingLastPathComponent().appendingPathComponent("previews")
             XCTAssertNil(PreviewCache.store(Data([1]), for: url, directory: cache, expectedName: old))
             XCTAssertNil(PreviewCache.cachedURL(for: url, directory: cache))
+        }
+    }
+
+    func testOnDemandPreviewRendersOnceAndReusesTheRevisionCache() throws {
+        var files = sceneFiles(build: #"<item objectid="1"/>"#, settings: "<config/>")
+        files["Metadata/plate_1.png"] = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")!
+        try withArchive(files: files) { url in
+            let old = Date().addingTimeInterval(-180)
+            try FileManager.default.setAttributes([.creationDate: old, .modificationDate: old], ofItemAtPath: url.path)
+            let cache = url.deletingLastPathComponent().appendingPathComponent("previews")
+            var admitted = 0
+            let free: OnDemandPreview.Admit = { _, render in admitted += 1; return try render({}) }
+            let first = try OnDemandPreview.image(for: url, cacheDirectory: cache, admit: free)
+            XCTAssertEqual(first.width, Int(OnDemandPreview.side), "Render current geometry, not the old embedded image")
+            let stored = try XCTUnwrap(PreviewCache.cachedURL(for: url, directory: cache))
+            let stamp = try XCTUnwrap(stored.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate)
+            _ = try OnDemandPreview.image(for: url, cacheDirectory: cache, admit: free)
+            XCTAssertEqual(admitted, 1, "Only the heavy render passes the gate; a cached image does not")
+            XCTAssertEqual(try stored.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate, stamp,
+                           "A second request for the same revision must read the cache")
+        }
+    }
+
+    func testBusyMacShowsTheEmbeddedImageWithoutCachingIt() throws {
+        var files = sceneFiles(build: #"<item objectid="1"/>"#, settings: "<config/>")
+        files["Metadata/plate_1.png"] = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")!
+        try withSettledArchive(files: files) { url, cache in
+            // Denied at admission and interrupted at a checkpoint during the mesh read.
+            for busy: OnDemandPreview.Admit in [{ _, _ in throw PreviewGate.Busy() },
+                                                 { _, render in try render { throw PreviewGate.Busy() } }] {
+                XCTAssertEqual(try OnDemandPreview.image(for: url, cacheDirectory: cache, admit: busy).width, 1)
+                XCTAssertNil(PreviewCache.cachedURL(for: url, directory: cache), "The next request with the Mac free must render the real image")
+            }
+            XCTAssertEqual(try OnDemandPreview.image(for: url, cacheDirectory: cache) { _, render in try render({}) }.width,
+                           Int(OnDemandPreview.side))
+            XCTAssertNotNil(PreviewCache.cachedURL(for: url, directory: cache))
+        }
+    }
+
+    func testBusyMacWithoutEmbeddedImageDefersAndCachesNothing() throws {
+        try withSettledArchive(files: sceneFiles(build: #"<item objectid="1"/>"#, settings: "<config/>")) { url, cache in
+            XCTAssertThrowsError(try OnDemandPreview.image(for: url, cacheDirectory: cache) { _, _ in throw PreviewGate.Busy() }) {
+                XCTAssertTrue($0 is PreviewGate.Busy)
+            }
+            XCTAssertNil(PreviewCache.cachedURL(for: url, directory: cache))
+        }
+    }
+
+    func withSettledArchive(files: [String: Data], _ body: (URL, URL) throws -> Void) throws {
+        try withArchive(files: files) { url in
+            let old = Date().addingTimeInterval(-180)
+            try FileManager.default.setAttributes([.creationDate: old, .modificationDate: old], ofItemAtPath: url.path)
+            try body(url, url.deletingLastPathComponent().appendingPathComponent("previews"))
+        }
+    }
+
+    func testOnDemandPreviewWaitsForTheSaveToSettle() throws {
+        try withArchive(files: sceneFiles(build: #"<item objectid="1"/>"#, settings: "<config/>")) { url in
+            let cache = url.deletingLastPathComponent().appendingPathComponent("previews")
+            XCTAssertThrowsError(try OnDemandPreview.image(for: url, cacheDirectory: cache))
+            XCTAssertNil(PreviewCache.cachedURL(for: url, directory: cache))
+        }
+    }
+
+    func testPreviewCacheIsBounded() throws {
+        try withTempDirectory { directory in
+            let cache = directory.appendingPathComponent("previews")
+            let saved = (PreviewCache.maxFiles, PreviewCache.maxBytes)
+            defer { (PreviewCache.maxFiles, PreviewCache.maxBytes) = saved }
+            PreviewCache.maxFiles = 3
+            var last: URL?
+            for i in 0..<6 {
+                let file = directory.appendingPathComponent("f\(i).3mf")
+                try Data([UInt8(i)]).write(to: file)
+                try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1_700_000_000 + Double(i))],
+                                                      ofItemAtPath: file.path)
+                last = PreviewCache.store(Data([UInt8(i)]), for: file, directory: cache)
+            }
+            let left = try FileManager.default.contentsOfDirectory(atPath: cache.path).filter { $0.hasSuffix(".png") }
+            XCTAssertEqual(left.count, 3)
+            XCTAssertTrue(left.contains(try XCTUnwrap(last).lastPathComponent), "The newest image must survive pruning")
         }
     }
 

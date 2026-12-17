@@ -69,8 +69,14 @@ enum PreviewGate {
 
     static func check(reserving bytes: Double = 0) throws {
         guard let first = cpuTicks() else { throw Busy() }
-        Thread.sleep(forTimeInterval: 0.12)
-        guard let last = cpuTicks() else { throw Busy() }
+        var last = first
+        // Host CPU ticks can stay unchanged for several hundred ms on Apple silicon. An empty
+        // window is "no sample yet", not a busy Mac: widen it up to about one second.
+        for _ in 0..<8 where last == first {
+            Thread.sleep(forTimeInterval: 0.12)
+            guard let next = cpuTicks() else { throw Busy() }
+            last = next
+        }
         let busy = Double(last.0 &- first.0)
         let total = busy + Double(last.1 &- first.1)
         let gpu = gpuPercent()

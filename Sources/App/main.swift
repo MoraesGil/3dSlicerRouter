@@ -1,5 +1,4 @@
 import AppKit
-import ServiceManagement
 import UniformTypeIdentifiers
 
 // CLI para conferir sem abrir app nem roubar foco:
@@ -96,39 +95,9 @@ case "--mappings":
     let m = Store().mappings()
     for (brand, app) in m.byBrand.sorted(by: { $0.key < $1.key }) { print("\(brand) …  → \(app.name)  (padrão)") }
     for (model, app) in m.byModel.sorted(by: { $0.key < $1.key }) { print("\(model)  → \(app.name)") }
-case "--index":
-    // Passada manual: ignora as condições de ociosidade. --limit N limita renders.
-    let limit = args.firstIndex(of: "--limit").flatMap { args.count > $0 + 1 ? Int(args[$0 + 1]) : nil }
-    let s = Indexer.run(store: Store(), force: true, limit: limit, budget: .infinity)
-    print("achados \(s.found), renderizados \(s.rendered), já ok \(s.skipped), erros \(s.failed)")
-case "--index-agent":
-    // Bootstrap signed as the host for SMAppService, then replace the process image.
-    // Never render in the Finder handler: LaunchServices would reuse this busy process.
-    let helper = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/3dSlicerIndexer").path
-    var argv = ([helper] + args.dropFirst()).map { strdup($0) } + [nil]
-    execv(helper, &argv)
-    perror("3dSlicerIndexer")
-    exit(1)
-case "--index-status":
-    print("background: \(Indexer.statusText())")
-    print("agora: \(Indexer.whyNotNow() ?? "pronto para indexar (na tomada e ocioso)")")
-    print(Store().catalogStats())
-    print("log: \(Indexer.log.path)")
-case "--catalog":
-    for row in Store().catalog(matching: args.count > 1 ? args[1] : nil) { print(row) }
-case "--background":
-    do {
-        switch args.count > 1 ? args[1] : "status" {
-        case "on":
-            try Indexer.service.register()
-            if Indexer.service.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
-        case "off": try Indexer.service.unregister()
-        default: break
-        }
-        print("background: \(Indexer.statusText())")
-    } catch {
-        print("erro: \(error.localizedDescription)"); exit(1)
-    }
+case "--index", "--index-agent", "--index-status", "--catalog", "--background":
+    // Removed in 1.6: previews are rendered only when Quick Look asks for a saved file.
+    print("background indexer removed: previews are generated on demand by Quick Look")
 case "--version":
     print(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev")
 case "--forget":

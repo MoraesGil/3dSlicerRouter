@@ -6,7 +6,7 @@ import simd
 /// Preview da mesa: fundo #E8E6E1, mesa clara com contorno escuro, vista isométrica.
 /// Uma mesa → enquadra a mesa; várias → vista panorâmica de todas.
 public enum PreviewRenderer {
-    /// Shared with the idle indexer: very large compressed projects use the saved first-plate fallback.
+    /// Larger projects use the saved first-plate image instead of loading the whole mesh.
     public static let maxRenderBytes = 250_000_000
     /// Cena pronta para render ou para um `SCNView` interativo; `target` é o centro do enquadramento.
     public struct Prepared {
@@ -40,14 +40,12 @@ public enum PreviewRenderer {
             // Quick Look can retain this result until the next save. Never seed its cache
             // with an old slicer screenshot when current first-plate geometry can render.
             return try render(url: url, info: info, size: size, firstPlateOnly: true, checkpoint: checkpoint)
+        } catch let busy as PreviewGate.Busy {
+            throw busy // Deferred, not failed: the caller must not cache the embedded image as this revision.
         } catch {
             if let embedded = info.embeddedThumbnail.flatMap({ try? zip.read($0) }).flatMap(decode) { return embedded }
             throw error
         }
-    }
-
-    static func cachedImage(_ url: URL) -> CGImage? {
-        PreviewCache.cachedURL(for: url).flatMap { try? Data(contentsOf: $0) }.flatMap(decode)
     }
 
     static func decode(_ data: Data) -> CGImage? {

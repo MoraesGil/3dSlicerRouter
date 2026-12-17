@@ -165,16 +165,18 @@ public enum RouterFileIcon {
             && a.st_mtimespec.tv_sec == b.st_mtimespec.tv_sec && a.st_mtimespec.tv_nsec == b.st_mtimespec.tv_nsec
     }
 
-    private static func setIconPreservingDate(_ image: NSImage?, at url: URL) -> Bool {
+    private static func setIconPreservingDate(_ image: NSImage?, at url: URL, requiresQuietFile: Bool = false) -> Bool {
         guard let handle = try? FileHandle(forReadingFrom: url) else { return false }
         defer { try? handle.close() }
-        var before = stat(), stable = stat()
+        var before = stat(), stable = stat(), currentPath = stat()
         guard fstat(handle.fileDescriptor, &before) == 0, let original = try? digest(handle),
-              fstat(handle.fileDescriptor, &stable) == 0, sameRevision(before, stable) else { return false }
+              fstat(handle.fileDescriptor, &stable) == 0, sameRevision(before, stable),
+              stat(url.path, &currentPath) == 0, sameRevision(stable, currentPath),
+              !requiresQuietFile || (try? FileQuietPeriod.check(url)) != nil else { return false }
         guard NSWorkspace.shared.setIcon(image, forFile: url.path, options: []) else { return false }
         // setIcon also changes mtime. Restore nanoseconds only if the data and file identity
         // are still the same. Use the open fd so an atomic replacement is never backdated.
-        var after = stat(), currentPath = stat()
+        var after = stat()
         guard let current = try? digest(handle), current == original,
               fstat(handle.fileDescriptor, &after) == 0, stat(url.path, &currentPath) == 0,
               before.st_dev == currentPath.st_dev && before.st_ino == currentPath.st_ino,
@@ -186,17 +188,18 @@ public enum RouterFileIcon {
 
     /// Finder icon metadata only. Failure must never prevent the file from opening.
     @discardableResult
-    public static func apply(to url: URL, app: SlicerApp?) -> Bool {
+    public static func apply(to url: URL, app: SlicerApp?, requiresQuietFile: Bool = false) -> Bool {
         guard FileAssociations.extensions.contains(url.pathExtension.lowercased()),
               FileManager.default.isWritableFile(atPath: url.path) else { return false }
         let stamp = "v3:\(SlicerIconStyle.style(for: app).rawValue)"
         lock.lock(); defer { lock.unlock() }
+        guard !requiresQuietFile || (try? FileQuietPeriod.check(url)) != nil else { return false }
         let previous = marker(for: url)
         let owned = ownsIcon(url, marker: previous)
         if owned, previous?.hasPrefix(stamp + ":") == true, hasCustomIcon(url) { return true }
         // A user-supplied custom icon is not ours to replace during routing or indexing.
         if hasCustomIcon(url), !owned { return false }
-        guard setIconPreservingDate(image(for: app), at: url) else { return false }
+        guard setIconPreservingDate(image(for: app), at: url, requiresQuietFile: requiresQuietFile) else { return false }
         guard let resource = resourceDigest(url) else { return false }
         let bytes = Data((stamp + ":" + resource).utf8)
         _ = bytes.withUnsafeBytes { setxattr(url.path, markerName, $0.baseAddress, bytes.count, 0, 0) }
