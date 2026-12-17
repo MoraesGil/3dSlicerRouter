@@ -468,13 +468,49 @@ final class RouterTests: XCTestCase {
             let old = Date().addingTimeInterval(-180)
             try FileManager.default.setAttributes([.creationDate: old, .modificationDate: old], ofItemAtPath: url.path)
             let cache = url.deletingLastPathComponent().appendingPathComponent("previews")
-            let first = try OnDemandPreview.image(for: url, cacheDirectory: cache)
+            var admitted = 0
+            let free: OnDemandPreview.Admit = { _, render in admitted += 1; return try render({}) }
+            let first = try OnDemandPreview.image(for: url, cacheDirectory: cache, admit: free)
             XCTAssertEqual(first.width, Int(OnDemandPreview.side), "Render current geometry, not the old embedded image")
             let stored = try XCTUnwrap(PreviewCache.cachedURL(for: url, directory: cache))
             let stamp = try XCTUnwrap(stored.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate)
-            _ = try OnDemandPreview.image(for: url, cacheDirectory: cache)
+            _ = try OnDemandPreview.image(for: url, cacheDirectory: cache, admit: free)
+            XCTAssertEqual(admitted, 1, "Only the heavy render passes the gate; a cached image does not")
             XCTAssertEqual(try stored.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate, stamp,
                            "A second request for the same revision must read the cache")
+        }
+    }
+
+    func testBusyMacShowsTheEmbeddedImageWithoutCachingIt() throws {
+        var files = sceneFiles(build: #"<item objectid="1"/>"#, settings: "<config/>")
+        files["Metadata/plate_1.png"] = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")!
+        try withSettledArchive(files: files) { url, cache in
+            // Denied at admission and interrupted at a checkpoint during the mesh read.
+            for busy: OnDemandPreview.Admit in [{ _, _ in throw PreviewGate.Busy() },
+                                                 { _, render in try render { throw PreviewGate.Busy() } }] {
+                XCTAssertEqual(try OnDemandPreview.image(for: url, cacheDirectory: cache, admit: busy).width, 1)
+                XCTAssertNil(PreviewCache.cachedURL(for: url, directory: cache), "The next request with the Mac free must render the real image")
+            }
+            XCTAssertEqual(try OnDemandPreview.image(for: url, cacheDirectory: cache) { _, render in try render({}) }.width,
+                           Int(OnDemandPreview.side))
+            XCTAssertNotNil(PreviewCache.cachedURL(for: url, directory: cache))
+        }
+    }
+
+    func testBusyMacWithoutEmbeddedImageDefersAndCachesNothing() throws {
+        try withSettledArchive(files: sceneFiles(build: #"<item objectid="1"/>"#, settings: "<config/>")) { url, cache in
+            XCTAssertThrowsError(try OnDemandPreview.image(for: url, cacheDirectory: cache) { _, _ in throw PreviewGate.Busy() }) {
+                XCTAssertTrue($0 is PreviewGate.Busy)
+            }
+            XCTAssertNil(PreviewCache.cachedURL(for: url, directory: cache))
+        }
+    }
+
+    func withSettledArchive(files: [String: Data], _ body: (URL, URL) throws -> Void) throws {
+        try withArchive(files: files) { url in
+            let old = Date().addingTimeInterval(-180)
+            try FileManager.default.setAttributes([.creationDate: old, .modificationDate: old], ofItemAtPath: url.path)
+            try body(url, url.deletingLastPathComponent().appendingPathComponent("previews"))
         }
     }
 

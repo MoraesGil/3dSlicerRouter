@@ -52,7 +52,7 @@ alias 3dSlicerRouter=/Applications/3dSlicerRouter.app/Contents/MacOS/3dSlicerRou
 1. Open **3dSlicerRouter** from Applications. Choose **Use for .3mf and .gcode**. This keeps the router as the default; individual files can still open in different slicers.
 2. Finder thumbnails and Quick Look use the two bundled extensions. If macOS has disabled them, review **System Settings → General → Login Items & Extensions → Quick Look**. The wording can vary by macOS version.
 
-Opening a selected file and rendering its preview do not require Accessibility or Screen Recording. Since 1.6 there is no background item: previews are rendered only when Finder asks for a saved file, 120 seconds after its last save.
+Opening a selected file and rendering its preview do not require Accessibility or Screen Recording. Since 1.6 there is no background item: previews are rendered only when Finder asks for a saved file, 120 seconds after its last save. While the Mac is busy, the heavy render waits and Finder shows the embedded slicer thumbnail, if the file has one.
 
 ## Finder file icons
 
@@ -99,7 +99,7 @@ git pull --ff-only
 ./scripts/build.sh --test --install
 ```
 
-The build script unregisters the background indexer of a 1.5.x installation and registers the updated extensions. Recheck any approvals requested by macOS after an update.
+The build script unregisters the background item of a 1.5.x installation and registers the updated extensions. Recheck any approvals requested by macOS after an update.
 
 ## Uninstall
 

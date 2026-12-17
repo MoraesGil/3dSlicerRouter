@@ -52,7 +52,7 @@ alias 3dSlicerRouter=/Applications/3dSlicerRouter.app/Contents/MacOS/3dSlicerRou
 1. Abra **3dSlicerRouter** em Aplicativos. Escolha **Usar para .3mf e .gcode**. O Router permanece como padrão; cada arquivo pode abrir em um fatiador diferente.
 2. As thumbnails e o Quick Look usam as duas extensões do app. Se o macOS as desativou, confira **Ajustes do Sistema → Geral → Itens de Início de Sessão e Extensões → Quick Look**. Os nomes podem variar entre versões do macOS.
 
-Abrir um arquivo selecionado e renderizar seu preview não exige Acessibilidade nem Gravação de Tela. Desde a 1.6 não há item em background: o preview só é gerado quando o Finder pede um arquivo salvo, 120 segundos após o último salvamento.
+Abrir um arquivo selecionado e renderizar seu preview não exige Acessibilidade nem Gravação de Tela. Desde a 1.6 não há item em background: o preview só é gerado quando o Finder pede um arquivo salvo, 120 segundos após o último salvamento. Enquanto o Mac está ocupado, o render pesado espera e o Finder mostra a miniatura embutida do fatiador, se o arquivo tiver uma.
 
 ## Ícones dos arquivos no Finder
 
@@ -99,7 +99,7 @@ git pull --ff-only
 ./scripts/build.sh --test --install
 ```
 
-O script de build desregistra o indexador em background de uma instalação 1.5.x e registra as extensões atualizadas. Confira qualquer autorização que o macOS pedir após a atualização.
+O script de build desregistra o item em background de uma instalação 1.5.x e registra as extensões atualizadas. Confira qualquer autorização que o macOS pedir após a atualização.
 
 ## Desinstalar
 

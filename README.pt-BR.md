@@ -122,14 +122,16 @@ aberto, então não precisa de permissão extra. `3dSlicerRouter --inspect arq.3
 
 ## Previews sob demanda
 
-Não há indexador em background, varredura de disco nem catálogo. Nada roda enquanto você não está olhando um arquivo.
+Não há processo em background, varredura de disco nem catálogo. Nada roda enquanto você não está olhando um arquivo.
 
 - O Finder pede às extensões do Quick Look uma thumbnail ou prévia quando mostra um arquivo salvo.
   A extensão renderiza uma vez a geometria atual da primeira mesa para aquela revisão e guarda a imagem em
   `~/Library/Application Support/3dSlicerRouter/previews`.
+- O render pesado espera enquanto o Mac está ocupado (CPU ou GPU em 30% ou mais, menos de 25% de memória
+  disponível, modo de pouca energia ou Mac quente). Enquanto isso, o Finder mostra a miniatura embutida do fatiador, se o arquivo tiver uma.
 - A chave do cache é caminho + tamanho + data de modificação, então salvar invalida a imagem. O cache guarda
   no máximo 300 imagens e 120 MB; as mais antigas saem primeiro.
-- Um render por vez em cada processo de extensão. Entre os pedidos, o macOS suspende a extensão: ela não usa
+- Um render pesado por vez, compartilhado pelas duas extensões do Quick Look. Entre os pedidos, o macOS suspende a extensão: ela não usa
   CPU e mantém só alguns megabytes, que o sistema recupera quando precisa de memória. A extensão não se
   encerra sozinha, porque um temporizador de saída disparava quando o pedido seguinte acordava o processo e derrubava esse pedido.
 - A prévia do Espaço mostra a mesma imagem da thumbnail (primeira mesa, estática).
@@ -270,7 +272,7 @@ não aceitar atributos estendidos, a abertura continua funcionando; o Finder usa
 ou a thumbnail de fallback.
 
 **O preview atualiza depois que edito o projeto?** Salvar invalida o preview gerado. Após 120 segundos
-sem salvar, a próxima solicitação do Finder renderiza a geometria atual da primeira mesa. Apenas o fallback de erro/projeto grande pode manter um
+sem salvar, a próxima solicitação do Finder renderiza a geometria atual da primeira mesa. Apenas o fallback de carga/erro/projeto grande pode manter um
 screenshot antigo do fatiador. Fechar sem salvar não muda nada.
 
 **Precisa de permissão especial?** Abrir um arquivo e gerar seu preview não exige Acessibilidade,

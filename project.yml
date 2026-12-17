@@ -11,7 +11,7 @@ settings:
     DEVELOPMENT_TEAM: ""
     ENABLE_HARDENED_RUNTIME: NO
     MARKETING_VERSION: "1.6.0"
-    CURRENT_PROJECT_VERSION: "18"
+    CURRENT_PROJECT_VERSION: "19"
 targets:
   SlicerRouter:
     type: application
@@ -94,6 +94,7 @@ targets:
           - /Library/Application Support/3dSlicerRouter/
         com.apple.security.temporary-exception.files.home-relative-path.read-write:
           - /Library/Application Support/3dSlicerRouter/previews/
+          - /Library/Application Support/com.moraesdev.3dslicerrouter.render-slot
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.moraesdev.3dslicerrouter.thumbnail
@@ -127,6 +128,7 @@ targets:
           - /Library/Application Support/3dSlicerRouter/
         com.apple.security.temporary-exception.files.home-relative-path.read-write:
           - /Library/Application Support/3dSlicerRouter/previews/
+          - /Library/Application Support/com.moraesdev.3dslicerrouter.render-slot
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.moraesdev.3dslicerrouter.preview

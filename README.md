@@ -122,14 +122,16 @@ extra permissions. `3dSlicerRouter --inspect file.3mf` shows the same informatio
 
 ## Previews on demand
 
-There is no background indexer, no disk scan and no catalog. Nothing runs while you are not looking at a file.
+There is no background process, no disk scan and no catalog. Nothing runs while you are not looking at a file.
 
 - Finder asks the Quick Look extensions for a thumbnail or preview when a file is shown after a save.
   The extension renders the current first-plate geometry once for that revision and stores it in
   `~/Library/Application Support/3dSlicerRouter/previews`.
+- The heavy render waits while the Mac is busy (CPU or GPU at 30% or more, less than 25% memory available,
+  Low Power Mode or a hot Mac). Meanwhile Finder shows the slicer's embedded thumbnail, if the file has one.
 - The cache key is path + size + modification date, so a save invalidates the image. The cache keeps
   at most 300 images and 120 MB; the oldest go first.
-- One render at a time per extension process. Between requests macOS suspends the extension: it uses no
+- One heavy render at a time, shared by both Quick Look extensions. Between requests macOS suspends the extension: it uses no
   CPU and keeps only a few megabytes that the system reclaims when it needs memory. The extension never
   exits by itself, because an exit timer fires when the next request wakes the process and fails that request.
 - The Space preview shows the same image as the thumbnail (first plate, static).
@@ -272,7 +274,7 @@ attributes, opening still works; Finder uses the extension icon or thumbnail fal
 
 **Does the preview update after I edit the project?** A save invalidates the generated preview. After
 120 seconds without a save, the next Finder request renders the current first-plate geometry.
-Only the error/large-project fallback can retain an old slicer
+Only the busy/error/large-project fallback can retain an old slicer
 screenshot. Closing without saving changes nothing.
 
 **Does it need special permissions?** Opening a file and generating its preview do not require
