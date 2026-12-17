@@ -11,7 +11,7 @@ SDK=$(xcrun --sdk macosx --show-sdk-path)
 
 case "${1:-}" in
   build)
-    mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Helpers" "$APP/Contents/Library/LaunchAgents" "$OBJECTS"
+    mkdir -p "$APP/Contents/MacOS" "$OBJECTS"
     python3 - "$APP" <<'PY'
 import pathlib, plistlib, re, sys
 app = pathlib.Path(sys.argv[1])
@@ -39,8 +39,6 @@ PY
       FLAGS=(-swift-version 5 -sdk "$SDK" -target "$arch-apple-macos14.0" -O)
       xcrun swiftc $FLAGS -module-name SlicerRouter Sources/Core/*.swift Sources/App/*.swift -o "$OBJECTS/router-$arch" &
       NATIVE_TASK_PIDS+=($!)
-      xcrun swiftc $FLAGS -module-name SlicerRouterIndexer Sources/Core/*.swift Sources/App/Store.swift Sources/App/Indexer.swift Sources/Indexer/main.swift -o "$OBJECTS/indexer-$arch" &
-      NATIVE_TASK_PIDS+=($!)
       for name in Thumbnail Preview; do
         xcrun swiftc $FLAGS -parse-as-library -application-extension -emit-executable \
           -module-name "SlicerRouter$name" -Xlinker -e -Xlinker _NSExtensionMain \
@@ -54,11 +52,9 @@ PY
     done
     (( NATIVE_FAILURE == 0 )) || exit 1
     xcrun lipo -create "$OBJECTS/router-arm64" "$OBJECTS/router-x86_64" -output "$APP/Contents/MacOS/3dSlicerRouter"
-    xcrun lipo -create "$OBJECTS/indexer-arm64" "$OBJECTS/indexer-x86_64" -output "$APP/Contents/Helpers/3dSlicerIndexer"
     for name in Thumbnail Preview; do
       xcrun lipo -create "$OBJECTS/$name-arm64" "$OBJECTS/$name-x86_64" -output "$APP/Contents/PlugIns/SlicerRouter$name.appex/Contents/MacOS/SlicerRouter$name"
     done
-    cp Resources/LaunchAgents/com.moraesdev.3dslicerrouter.previews.v2.plist "$APP/Contents/Library/LaunchAgents/"
     mkdir -p "$APP/Contents/Resources"
     cp Resources/AppIcon.icns "$APP/Contents/Resources/"
     ;;
@@ -71,7 +67,7 @@ PY
       -emit-library -parse-as-library -module-name SlicerRouterTests \
       -F "$FRAMEWORKS" -I "$LIBRARIES" -L "$LIBRARIES" -lXCTestSwiftSupport \
       -Xlinker -rpath -Xlinker "$FRAMEWORKS" -Xlinker -rpath -Xlinker "$LIBRARIES" \
-      Sources/Core/*.swift Sources/App/Store.swift Sources/App/Indexer.swift Tests/*.swift \
+      Sources/Core/*.swift Sources/App/Store.swift Tests/*.swift \
       -o "$TEST/Contents/MacOS/SlicerRouterTests"
     python3 - "$TEST/Contents/Info.plist" <<'PY'
 import pathlib, plistlib, sys

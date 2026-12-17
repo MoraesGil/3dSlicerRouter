@@ -12,7 +12,10 @@ public struct RoutableDocument {
             return RoutableDocument(info: try ThreeMF.info(url: url), generator: nil,
                                     originatingSlicer: nil, isGCode: false)
         }
-        let metadata = try GCode.metadata(url: url)
+        return gcode(try GCode.metadata(url: url))
+    }
+
+    static func gcode(_ metadata: GCode.Metadata) -> RoutableDocument {
         return RoutableDocument(info: metadata.info, generator: metadata.generator,
                                 originatingSlicer: slicer(for: metadata.generator), isGCode: true)
     }

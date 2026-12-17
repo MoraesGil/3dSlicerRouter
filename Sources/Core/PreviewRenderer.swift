@@ -6,7 +6,7 @@ import simd
 /// Preview da mesa: fundo #E8E6E1, mesa clara com contorno escuro, vista isométrica.
 /// Uma mesa → enquadra a mesa; várias → vista panorâmica de todas.
 public enum PreviewRenderer {
-    /// Shared with the idle indexer: very large compressed projects use the saved first-plate fallback.
+    /// Larger projects use the saved first-plate image instead of loading the whole mesh.
     public static let maxRenderBytes = 250_000_000
     /// Cena pronta para render ou para um `SCNView` interativo; `target` é o centro do enquadramento.
     public struct Prepared {

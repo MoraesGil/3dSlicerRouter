@@ -33,10 +33,11 @@ verify_app() {
     [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$bundle_info")" == "$EXPECTED_VERSION" ]]
   done
   for binary in "$app_bundle/Contents/MacOS/3dSlicerRouter" \
-      "$app_bundle/Contents/Helpers/3dSlicerIndexer" \
       "$app_bundle"/Contents/PlugIns/*.appex/Contents/MacOS/*; do
     lipo "$binary" -verify_arch arm64 x86_64
   done
+  # No background helper or launch agent ships with the app.
+  [[ ! -e "$app_bundle/Contents/Helpers" && ! -e "$app_bundle/Contents/Library/LaunchAgents" ]]
 }
 verify_app "$MOUNT/3dSlicerRouter.app"
 ditto -x -k build/3dSlicerRouter.zip "$TEMP_ROOT/unzipped"

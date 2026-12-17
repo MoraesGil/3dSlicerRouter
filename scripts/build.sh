@@ -26,14 +26,12 @@ else
     -derivedDataPath build/DerivedData build -quiet
 fi
 
-# Incremental builds must not retain this app's obsolete service definitions.
-for legacy in com.moraesdev.3dslicerrouter.indexer.plist com.moraesdev.3dslicerrouter.previews.plist; do
-  rm -f "$APP/Contents/Library/LaunchAgents/$legacy"
-done
+# Incremental builds must not retain the removed background indexer (helper + launch agent).
+rm -rf "$APP/Contents/Library/LaunchAgents" "$APP/Contents/Helpers"
+rmdir "$APP/Contents/Library" 2>/dev/null || true
 
 # Sign inside-out. Never use --deep to re-sign the host: that can discard the
 # extensions' sandbox entitlements while still producing a valid outer signature.
-codesign --force --sign - --identifier com.moraesdev.3dslicerrouter.indexer "$APP/Contents/Helpers/3dSlicerIndexer"
 CHECK=$(mktemp "$PRODUCTS/Release/entitlements.XXXXXX")
 trap 'rm -f "$CHECK"' EXIT
 for name in Thumbnail Preview; do
@@ -60,11 +58,9 @@ fi
 
 if $INSTALL; then
   DEST="/Applications/3dSlicerRouter.app"
-  BACKGROUND_WAS_ENABLED=false
-  # Unregister the previous revision before its executable/signature is replaced.
-  if [[ -x "$DEST/Contents/MacOS/3dSlicerRouter" ]]; then
-    [[ "$("$DEST/Contents/MacOS/3dSlicerRouter" --background status)" == "background: ativo" ]] && BACKGROUND_WAS_ENABLED=true
-    "$DEST/Contents/MacOS/3dSlicerRouter" --background off
+  # Versions up to 1.5.x registered a background indexer: unregister it with the old binary first.
+  if [[ -x "$DEST/Contents/MacOS/3dSlicerRouter" && -e "$DEST/Contents/Helpers/3dSlicerIndexer" ]]; then
+    "$DEST/Contents/MacOS/3dSlicerRouter" --background off || true
   fi
   rm -rf "$DEST"
   cp -R "$APP" "$DEST"
@@ -90,7 +86,6 @@ NSWorkspace.shared.openApplication(at: url, configuration: configuration) { _, e
 }
 RunLoop.main.run()
 SWIFT
-  if $BACKGROUND_WAS_ENABLED; then "$DEST/Contents/MacOS/3dSlicerRouter" --background on; fi
   qlmanage -r cache >/dev/null 2>&1 || true
   echo "installed: $DEST"
   echo "make it the default for .3mf and .gcode:  $DEST/Contents/MacOS/3dSlicerRouter --set-default"

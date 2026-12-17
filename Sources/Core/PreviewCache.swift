@@ -1,7 +1,7 @@
 import CryptoKit
 import Foundation
 
-/// Previews renderizados pelo indexador, lidos pelas extensões do Quick Look.
+/// Previews renderizados sob demanda pelas extensões do Quick Look (sem indexador).
 /// O nome carrega caminho + tamanho + data de modificação: arquivo alterado vira outro nome (cache invalida sozinho).
 public enum PreviewCache {
     /// Home real do usuário (nas extensões em sandbox, `homeDirectoryForCurrentUser` aponta para o container).
@@ -14,6 +14,10 @@ public enum PreviewCache {
     public static func name(for url: URL) -> String? {
         guard let values = try? URL(fileURLWithPath: url.path).resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey]),
               let size = values.fileSize, let modified = values.contentModificationDate else { return nil }
+        return name(for: url, size: size, modified: modified)
+    }
+
+    static func name(for url: URL, size: Int, modified: Date) -> String {
         let path = url.resolvingSymlinksInPath().standardizedFileURL.path
         let digest = SHA256.hash(data: Data(path.utf8)).prefix(16).map { String(format: "%02x", $0) }.joined()
         // Exact Double precision, shared with SQLite; v2 also expires old all-plate previews.
@@ -38,6 +42,31 @@ public enum PreviewCache {
         for old in (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? [] where old.hasPrefix(prefix) && old != name {
             try? FileManager.default.removeItem(at: directory.appendingPathComponent(old))
         }
-        return (try? png.write(to: file, options: .atomic)) == nil ? nil : file
+        guard (try? png.write(to: file, options: .atomic)) != nil else { return nil }
+        prune(directory: directory, keeping: name)
+        return file
+    }
+
+    /// Upper bound for the shared cache. Older images go first; Quick Look re-renders on demand.
+    public static var maxFiles = 300
+    public static var maxBytes = 120_000_000
+
+    static func prune(directory: URL, keeping current: String) {
+        let keys: [URLResourceKey] = [.contentModificationDateKey, .fileSizeKey]
+        guard let files = try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: keys) else { return }
+        var entries = files.filter { $0.pathExtension == "png" }.compactMap { url -> (URL, Date, Int)? in
+            guard let values = try? url.resourceValues(forKeys: Set(keys)) else { return nil }
+            return (url, values.contentModificationDate ?? .distantPast, values.fileSize ?? 0)
+        }
+        var total = entries.reduce(0) { $0 + $1.2 }
+        guard entries.count > maxFiles || total > maxBytes else { return }
+        entries.sort { $0.1 < $1.1 }
+        var count = entries.count
+        for (url, _, bytes) in entries where count > maxFiles || total > maxBytes {
+            if url.lastPathComponent == current { continue }
+            try? FileManager.default.removeItem(at: url)
+            count -= 1
+            total -= bytes
+        }
     }
 }
