@@ -11,7 +11,7 @@ public enum L10n {
         n == 1 ? t("1 mesa", "1 plate") : t("\(n) mesas", "\(n) plates")
     }
 
-    public static func openWhich(_ file: String) -> String { t("Abrir \(file) em qual app?", "Open \(file) with which app?") }
+    public static func openWhich(_ file: String) -> String { t("Em qual fatiador abrir \(file)?", "Which slicer should open \(file)?") }
     public static func reasonManual(_ model: String) -> String {
         t("Escolha manual (⌥). Impressora no arquivo: \(model).", "Manual choice (⌥). Printer in the file: \(model).")
     }
@@ -31,8 +31,8 @@ public enum L10n {
     }
     public static var otherApp: String { t("Outro app…", "Other app…") }
     public static var cancel: String { t("Cancelar", "Cancel") }
-    public static func rememberFor(_ model: String) -> String {
-        t("Usar sempre para impressoras \(model)", "Always use for \(model) printers")
+    public static var rememberForFile: String {
+        t("Lembrar o fatiador para este arquivo", "Remember the slicer for this file")
     }
     public static var pickTitle: String { t("Escolha o fatiador para abrir o arquivo", "Choose the slicer to open the file") }
     public static func notFound(_ app: String) -> String { t("\(app) não foi encontrado", "\(app) was not found") }

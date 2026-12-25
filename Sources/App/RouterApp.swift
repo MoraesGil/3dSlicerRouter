@@ -28,6 +28,12 @@ final class RouterApp: NSObject, NSApplicationDelegate {
             handleAlreadyOpen(url, project, optionHeld: optionHeld)
             return
         }
+        Self.routeDocument(url, optionHeld: optionHeld, store: store, choose: Prompt.choose, open: open)
+    }
+
+    static func routeDocument(_ url: URL, optionHeld: Bool, store: Store,
+                              choose: (URL, ThreeMFInfo, AskReason, SlicerApp?) -> Prompt.Choice?,
+                              open: (URL, SlicerApp) -> Bool) {
         let document = (try? RoutableDocument.read(url: url)) ?? RoutableDocument(info: ThreeMFInfo(), generator: nil,
             originatingSlicer: nil, isGCode: url.pathExtension.lowercased() == "gcode")
         let info = document.info
@@ -39,19 +45,21 @@ final class RouterApp: NSObject, NSApplicationDelegate {
             decision = .ask(.appUnavailable(app.name), suggested: nil)
         }
 
-        let app: SlicerApp, reason: String, override: Bool
+        let app: SlicerApp, reason: String, override: Bool, remember: Bool
         switch decision {
         case let .open(a, r):
             app = SlicerApp.installedApplication(for: a) ?? a; reason = r; override = record?.override ?? false
+            remember = true
         case let .ask(why, suggested):
-            guard let choice = Prompt.choose(url: url, info: info, reason: why, suggested: suggested) else { return }
+            guard let choice = choose(url, info, why, suggested) else { return }
             app = choice.app; reason = "escolha do dono"
             // A deliberate per-file choice survives a later change of G-code generator.
             override = true
-            if choice.remember, let model = info.printerModel { store.remember(printer: model, app: choice.app) }
+            remember = choice.remember
         }
 
-        guard open(url, with: app) else { return }
+        guard open(url, app) else { return }
+        guard remember else { return }
         let uuid = record?.uuid ?? UUID().uuidString
         store.save(FileRecord(uuid: uuid, printerModel: info.printerModel, app: app, override: override,
                               settingsHash: info.settingsHash), for: url, reason: reason)

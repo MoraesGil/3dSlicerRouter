@@ -94,16 +94,16 @@ e dos mapeamentos explícitos. Sem uma regra aplicável, pergunta qual slicer in
 
 O OrcaSlicer oficial é o padrão para projetos novos de impressoras que não são Bambu. Segure Option
 ao abrir para escolher entre os fatiadores instalados ou **Outro app…**, um seletor nativo
-para os fatiadores em `/Applications`. Marque *Usar sempre para esta impressora* para definir
-uma regra para aquele modelo. Também dá para mapear pelo terminal:
+para os fatiadores em `/Applications`.
+
+**Lembrar o fatiador para este arquivo** vem marcada. Desmarque para abrir só desta vez e manter
+a escolha anterior. O seletor não muda as regras de outros arquivos nem o app padrão do macOS.
+Para definir uma regra por modelo de impressora, use o terminal.
 
 ```sh
 3dSlicerRouter --map "Original Prusa MK4S" /Applications/PrusaSlicer.app
 3dSlicerRouter --mappings
 ```
-
-Precisa do outro fatiador para um arquivo? **Segure ⌥ (Option) ao abrir** e escolha. O *Abrir com*
-do Finder continua funcionando, e o próximo duplo clique lê o arquivo de novo.
 
 ## Já está aberto? Nada de segunda janela
 
@@ -145,7 +145,7 @@ A tabela abaixo descreve o roteamento de 3MF. No G-code: escolha confirmada por 
 | Situação | Resultado |
 |---|---|
 | Primeira abertura de 3MF | Regra explícita da impressora; sem regra, Bambu Studio para Bambu Lab e OrcaSlicer oficial para as demais |
-| Mesmo arquivo, mesma impressora | Onde abriu da última vez, inclusive escolha manual |
+| Mesmo arquivo, mesma impressora | Último fatiador salvo para o arquivo |
 | Impressora mudou dentro da marca (A1 → A1 mini) | Mesmo fatiador, sem perguntar |
 | Impressora mudou para Bambu Lab (U1 → A1) | Bambu Studio, sem perguntar |
 | Impressora mudou para outra marca (A1 → U1) | Pergunta, com o fatiador mapeado em primeiro |

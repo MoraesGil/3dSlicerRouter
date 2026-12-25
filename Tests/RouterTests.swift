@@ -50,10 +50,97 @@ final class RouterTests: XCTestCase {
         }
     }
 
+    func testRememberingSlicerAfterPrinterChangeOnlyAffectsThatFile() throws {
+        try withTempDirectory { directory in
+            let store = Store(directory: directory.appendingPathComponent("store"))
+            let file = directory.appendingPathComponent("changed.3mf")
+            let other = directory.appendingPathComponent("other.3mf")
+            let bytes = try Data(contentsOf: Self.samples.appendingPathComponent("snapmaker-u1-four-colors.3mf"))
+            try bytes.write(to: file)
+            try bytes.write(to: other)
+            store.remember(printer: "Snapmaker U1", app: .orcaSlicer)
+            store.save(record("Bambu Lab P3C", .bambuStudio), for: file, reason: "previous printer")
+
+            var opened: [SlicerApp] = []
+            RouterApp.routeDocument(file, optionHeld: false, store: store, choose: { _, _, why, _ in
+                XCTAssertEqual(why, .printerChanged(from: "Bambu Lab P3C", to: "Snapmaker U1"))
+                return .init(app: .snapmakerOrca, remember: true)
+            }, open: { _, app in opened.append(app); return true })
+
+            XCTAssertEqual(opened, [.snapmakerOrca])
+            XCTAssertEqual(store.record(for: file)?.override, true)
+            XCTAssertEqual(FileRecord.read(from: file)?.app, .snapmakerOrca)
+            XCTAssertEqual(store.mappings().byModel["Snapmaker U1"], .orcaSlicer)
+            for (url, expected) in [(file, SlicerApp.snapmakerOrca), (other, .orcaSlicer)] {
+                let doc = try RoutableDocument.read(url: url)
+                XCTAssertEqual(doc.expectedApp(record: store.record(for: url), mappings: store.mappings()), expected)
+                XCTAssertEqual(try Data(contentsOf: url), bytes)
+            }
+        }
+    }
+
+    func testOpenOncePreservesSavedChoiceAndPrinterRules() throws {
+        try withTempDirectory { directory in
+            let store = Store(directory: directory.appendingPathComponent("store"))
+            let file = directory.appendingPathComponent("once.3mf")
+            try Data(contentsOf: Self.samples.appendingPathComponent("snapmaker-u1-four-colors.3mf")).write(to: file)
+            store.save(record("Snapmaker U1", .snapmakerOrca, override: true), for: file, reason: "saved")
+            let previous = try XCTUnwrap(store.record(for: file))
+            var opened: [SlicerApp] = []
+            RouterApp.routeDocument(file, optionHeld: true, store: store, choose: { _, _, _, _ in
+                .init(app: .orcaSlicer, remember: false)
+            }, open: { _, app in opened.append(app); return true })
+            XCTAssertEqual(opened, [.orcaSlicer])
+            XCTAssertEqual(store.record(for: file), previous)
+            XCTAssertEqual(FileRecord.read(from: file), previous)
+            XCTAssertTrue(store.mappings().byModel.isEmpty)
+        }
+    }
+
+    func testOpenOnceWithoutPrinterAsksAgain() throws {
+        try withTempDirectory { directory in
+            let store = Store(directory: directory.appendingPathComponent("store"))
+            let file = directory.appendingPathComponent("unknown.3mf")
+            try Data(contentsOf: Self.samples.appendingPathComponent("no-printer-declared.3mf")).write(to: file)
+            var opened: [SlicerApp] = []
+            RouterApp.routeDocument(file, optionHeld: false, store: store, choose: { _, _, _, _ in
+                .init(app: .crealityPrint, remember: false)
+            }, open: { _, app in opened.append(app); return true })
+            XCTAssertEqual(opened, [.crealityPrint])
+            XCTAssertNil(store.record(for: file))
+            XCTAssertNil(FileRecord.read(from: file))
+            let doc = try RoutableDocument.read(url: file)
+            XCTAssertEqual(doc.decide(record: store.record(for: file), mappings: store.mappings(), optionHeld: false),
+                           .ask(.noPrinter, suggested: nil))
+        }
+    }
+
     func testLearnedModelMapping() {
         var m = Mappings()
         m.byModel["Prusa MK4"] = .snapmakerOrca
         XCTAssertEqual(decide("Prusa MK4", mappings: m), .open(.snapmakerOrca, reason: "regra Prusa"))
+    }
+
+    func testSlicerPickerKeepsEveryButtonInOneColumn() throws {
+        let apps: [SlicerApp] = [.orcaSlicer, .bambuStudio, .snapmakerOrca, .crealityPrint,
+            SlicerApp(bundleID: "test.anycubic", path: "/AnycubicSlicerNext.app", name: "AnycubicSlicerNext")]
+        for file in ["Verificar-seletor.3mf", String(repeating: "projeto-", count: 24) + "U1.3mf"] {
+            let picker = Prompt.SlicerPicker(title: L10n.openWhich(file), detail: L10n.reasonNoPrinter,
+                                            icon: nil, apps: apps)
+            let content = try XCTUnwrap(picker.window.contentView)
+            content.layoutSubtreeIfNeeded()
+            XCTAssertGreaterThanOrEqual(picker.window.frame.height, content.frame.height)
+            XCTAssertGreaterThanOrEqual(content.frame.width, content.subviews.first?.frame.width ?? 0)
+            XCTAssertEqual(picker.checkbox.state, .on)
+            XCTAssertEqual(picker.buttons.map(\.title), apps.map(\.name) + [L10n.otherApp, L10n.cancel])
+            XCTAssertEqual(picker.buttons.first?.keyEquivalent, "\r")
+            XCTAssertEqual(picker.buttons.last?.keyEquivalent, "\u{1b}")
+            let frames = picker.buttons.map { $0.convert($0.bounds, to: nil) }
+            for (above, below) in zip(frames, frames.dropFirst()) {
+                XCTAssertGreaterThanOrEqual(above.minY, below.maxY)
+                XCTAssertEqual(above.midX, below.midX, accuracy: 1)
+            }
+        }
     }
 
     func testPrusaOpensOfficialOrca() {

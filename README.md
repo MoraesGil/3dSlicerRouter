@@ -94,16 +94,16 @@ and explicit mappings. With no applicable rule, it asks you to choose an install
 
 The official OrcaSlicer is the default for new non-Bambu projects. Hold Option when opening to
 choose among installed slicers or **Other app…**, a native picker for any slicer
-in `/Applications`. Tick *Always use for this printer* to override the default for that model.
-You can also map printers from the terminal:
+in `/Applications`.
+
+**Remember the slicer for this file** is checked by default. Uncheck it to open just once and
+keep the previous choice. The picker leaves other files and the macOS default app unchanged.
+Use the terminal to set a rule for a printer model.
 
 ```sh
 3dSlicerRouter --map "Original Prusa MK4S" /Applications/PrusaSlicer.app
 3dSlicerRouter --mappings
 ```
-
-Need the other slicer for one file? **Hold ⌥ (Option) while opening** and pick. Finder's
-*Open With* keeps working too, and the next double-click reads the file again.
 
 ## Already open? No second window
 
@@ -145,7 +145,7 @@ The table below describes 3MF routing. G-code uses: confirmed per-file choice �
 | Situation | Result |
 |---|---|
 | First 3MF open | Explicit printer mapping; otherwise Bambu Studio for Bambu Lab, official OrcaSlicer for other printers |
-| Same file, same printer | Where it opened last time, manual choices included |
+| Same file, same printer | Last slicer saved for this file |
 | Printer changed within the brand (A1 → A1 mini) | Same slicer, no question |
 | Printer changed to Bambu Lab (U1 → A1) | Bambu Studio, no question |
 | Printer changed to another brand (A1 → U1) | Asks, with the mapped slicer first |

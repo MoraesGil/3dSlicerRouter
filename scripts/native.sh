@@ -67,7 +67,7 @@ PY
       -emit-library -parse-as-library -module-name SlicerRouterTests \
       -F "$FRAMEWORKS" -I "$LIBRARIES" -L "$LIBRARIES" -lXCTestSwiftSupport \
       -Xlinker -rpath -Xlinker "$FRAMEWORKS" -Xlinker -rpath -Xlinker "$LIBRARIES" \
-      Sources/Core/*.swift Sources/App/Store.swift Tests/*.swift \
+      Sources/Core/*.swift Sources/App/{Prompt,RouterApp,Store}.swift Tests/*.swift \
       -o "$TEST/Contents/MacOS/SlicerRouterTests"
     python3 - "$TEST/Contents/Info.plist" <<'PY'
 import pathlib, plistlib, sys
