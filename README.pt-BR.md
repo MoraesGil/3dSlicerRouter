@@ -87,12 +87,13 @@ e dos mapeamentos explícitos. Sem uma regra aplicável, pergunta qual slicer in
 | | Impressora no arquivo | Abre no |
 |:-:|---|---|
 | <img src="docs/images/app-bambu-studio.png" width="40" alt="Bambu Studio"> | `Bambu Lab A1`, `A1 mini`, `P1S`, `X1C`, `H2D`, … | **Bambu Studio** |
+| | `Creality K2 Plus`, `K1`, … | **Creality Print** |
 | | `Snapmaker U1`, `J1`, `Artisan`, … | **OrcaSlicer oficial** |
 | | `Prusa`, `Original Prusa`, … | **OrcaSlicer oficial** |
 | | Qualquer outra (`Elegoo Centauri Carbon`, …) | **OrcaSlicer oficial** |
 | | Sem impressora declarada | **Pergunta entre os fatiadores instalados** |
 
-O OrcaSlicer oficial é o padrão para projetos novos de impressoras que não são Bambu. Segure Option
+O OrcaSlicer oficial é o padrão para os demais projetos novos. Segure Option
 ao abrir para escolher entre os fatiadores instalados ou **Outro app…**, um seletor nativo
 para os fatiadores em `/Applications`.
 
@@ -144,7 +145,7 @@ A tabela abaixo descreve o roteamento de 3MF. No G-code: escolha confirmada por 
 
 | Situação | Resultado |
 |---|---|
-| Primeira abertura de 3MF | Regra explícita da impressora; sem regra, Bambu Studio para Bambu Lab e OrcaSlicer oficial para as demais |
+| Primeira abertura de 3MF | Regra explícita da impressora; sem regra, Bambu Studio para Bambu Lab, Creality Print para Creality e OrcaSlicer oficial para as demais |
 | Mesmo arquivo, mesma impressora | Último fatiador salvo para o arquivo |
 | Impressora mudou dentro da marca (A1 → A1 mini) | Mesmo fatiador, sem perguntar |
 | Impressora mudou para Bambu Lab (U1 → A1) | Bambu Studio, sem perguntar |
@@ -289,7 +290,7 @@ e o macOS suspende as extensões entre os pedidos.
 ## Roadmap
 
 - [x] OrcaSlicer oficial como padrão, separado do Snapmaker Orca
-- [ ] Padrões prontos para PrusaSlicer, Elegoo Slicer e Creality Print (hoje: *Outro app…* ou `--map`)
+- [ ] Padrões prontos para PrusaSlicer e Elegoo Slicer (hoje: *Outro app…* ou `--map`)
 - [ ] Janela de configurações para os mapeamentos impressora → fatiador
 - [ ] Largura de extrusão (fitas) no preview de G-code
 - [ ] Release notarizado

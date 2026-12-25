@@ -29,7 +29,7 @@ public struct SlicerApp: Codable, Equatable, Hashable {
     public static let cura = SlicerApp(
         bundleID: "nl.ultimaker.cura", path: "/Applications/UltiMaker Cura.app", name: "UltiMaker Cura")
     public static let crealityPrint = SlicerApp(
-        bundleID: "com.creality.crealityprint", path: "/Applications/CrealityPrint.app", name: "Creality Print")
+        bundleID: "com.creality.crealityprint", path: "/Applications/Creality Print.app", name: "Creality Print")
     public static let known = [orcaSlicer, bambuStudio, snapmakerOrca, prusaSlicer, cura, crealityPrint]
 }
 
@@ -78,7 +78,8 @@ extension FileRecord {
 /// Impressora → app. Modelo exato vence marca; as marcas padrão valem mesmo sem SQLite.
 public struct Mappings {
     public var byModel: [String: SlicerApp] = [:]
-    public var byBrand: [String: SlicerApp] = ["Bambu Lab": .bambuStudio, "Snapmaker": .orcaSlicer, "Prusa": .orcaSlicer]
+    public var byBrand: [String: SlicerApp] = ["Bambu Lab": .bambuStudio, "Creality": .crealityPrint,
+                                                "Snapmaker": .orcaSlicer, "Prusa": .orcaSlicer]
 
     public init() {}
 

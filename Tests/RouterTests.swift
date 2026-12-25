@@ -211,6 +211,14 @@ final class RouterTests: XCTestCase {
         return app
     }
 
+    func testCrealityOpensInCrealityPrint() {
+        XCTAssertEqual(decide("Creality K2 Plus"), .open(.crealityPrint, reason: "regra Creality"))
+        XCTAssertEqual(SlicerApp.crealityPrint.path, "/Applications/Creality Print.app")
+        // An explicit per-file choice still wins over the brand default.
+        XCTAssertEqual(decide("Creality K2 Plus", record("Creality K2 Plus", .orcaSlicer, override: true)),
+                       .open(.orcaSlicer, reason: "lembrado"))
+    }
+
     func testSamePrinterKeepsRememberedOverride() {
         // U1 aberto à mão no Bambu Studio continua indo para o Bambu enquanto a impressora não mudar.
         XCTAssertEqual(decide("Snapmaker U1", record("Snapmaker U1", .bambuStudio, override: true)),

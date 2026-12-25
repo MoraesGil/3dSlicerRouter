@@ -87,12 +87,13 @@ and explicit mappings. With no applicable rule, it asks you to choose an install
 | | Printer in the file | Opens in |
 |:-:|---|---|
 | <img src="docs/images/app-bambu-studio.png" width="40" alt="Bambu Studio"> | `Bambu Lab A1`, `A1 mini`, `P1S`, `X1C`, `H2D`, … | **Bambu Studio** |
+| | `Creality K2 Plus`, `K1`, … | **Creality Print** |
 | | `Snapmaker U1`, `J1`, `Artisan`, … | **OrcaSlicer (official)** |
 | | `Prusa`, `Original Prusa`, … | **OrcaSlicer (official)** |
 | | Anything else (`Elegoo Centauri Carbon`, …) | **OrcaSlicer (official)** |
 | | No printer declared | **Ask among installed slicers** |
 
-The official OrcaSlicer is the default for new non-Bambu projects. Hold Option when opening to
+The official OrcaSlicer is the default for other new projects. Hold Option when opening to
 choose among installed slicers or **Other app…**, a native picker for any slicer
 in `/Applications`.
 
@@ -144,7 +145,7 @@ The table below describes 3MF routing. G-code uses: confirmed per-file choice �
 
 | Situation | Result |
 |---|---|
-| First 3MF open | Explicit printer mapping; otherwise Bambu Studio for Bambu Lab, official OrcaSlicer for other printers |
+| First 3MF open | Explicit printer mapping; otherwise Bambu Studio for Bambu Lab, Creality Print for Creality, official OrcaSlicer for other printers |
 | Same file, same printer | Last slicer saved for this file |
 | Printer changed within the brand (A1 → A1 mini) | Same slicer, no question |
 | Printer changed to Bambu Lab (U1 → A1) | Bambu Studio, no question |
@@ -291,7 +292,7 @@ and macOS suspends the extensions between requests.
 ## Roadmap
 
 - [x] Official OrcaSlicer default, separate from Snapmaker Orca
-- [ ] Built-in presets for PrusaSlicer, Elegoo Slicer and Creality Print (today: *Other app…* or `--map`)
+- [ ] Built-in presets for PrusaSlicer and Elegoo Slicer (today: *Other app…* or `--map`)
 - [ ] Settings window for printer → slicer mappings
 - [ ] Extrusion-width ribbons in the G-code preview
 - [ ] Notarized release
